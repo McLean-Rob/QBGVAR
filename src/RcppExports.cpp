@@ -48,8 +48,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // gvar_stacking
-List gvar_stacking(const arma::mat xglobal, const int plag, const Rcpp::List globalpost, const int draws, const int thin, const bool trend, const bool eigen, const bool verbose);
-RcppExport SEXP _QBGVAR_gvar_stacking(SEXP xglobalSEXP, SEXP plagSEXP, SEXP globalpostSEXP, SEXP drawsSEXP, SEXP thinSEXP, SEXP trendSEXP, SEXP eigenSEXP, SEXP verboseSEXP) {
+List gvar_stacking(const arma::mat xglobal, const int plag, const Rcpp::List globalpost, const int draws, const int thin, const bool trend, const bool eigen, const bool verbose, const int ncores);
+RcppExport SEXP _QBGVAR_gvar_stacking(SEXP xglobalSEXP, SEXP plagSEXP, SEXP globalpostSEXP, SEXP drawsSEXP, SEXP thinSEXP, SEXP trendSEXP, SEXP eigenSEXP, SEXP verboseSEXP, SEXP ncoresSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -61,7 +61,8 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< const bool >::type trend(trendSEXP);
     Rcpp::traits::input_parameter< const bool >::type eigen(eigenSEXP);
     Rcpp::traits::input_parameter< const bool >::type verbose(verboseSEXP);
-    rcpp_result_gen = Rcpp::wrap(gvar_stacking(xglobal, plag, globalpost, draws, thin, trend, eigen, verbose));
+    Rcpp::traits::input_parameter< const int >::type ncores(ncoresSEXP);
+    rcpp_result_gen = Rcpp::wrap(gvar_stacking(xglobal, plag, globalpost, draws, thin, trend, eigen, verbose, ncores));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -118,7 +119,7 @@ END_RCPP
 static const R_CallMethodDef CallEntries[] = {
     {"_QBGVAR_BVAR_linear", (DL_FUNC) &_QBGVAR_BVAR_linear, 13},
     {"_QBGVAR_do_rgig1", (DL_FUNC) &_QBGVAR_do_rgig1, 3},
-    {"_QBGVAR_gvar_stacking", (DL_FUNC) &_QBGVAR_gvar_stacking, 8},
+    {"_QBGVAR_gvar_stacking", (DL_FUNC) &_QBGVAR_gvar_stacking, 9},
     {"_QBGVAR_globalLik", (DL_FUNC) &_QBGVAR_globalLik, 6},
     {"_QBGVAR_dmvnrm_arma_fast", (DL_FUNC) &_QBGVAR_dmvnrm_arma_fast, 4},
     {"_QBGVAR_compute_irf", (DL_FUNC) &_QBGVAR_compute_irf, 9},

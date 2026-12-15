@@ -268,7 +268,7 @@ gfevd.bgvar<-function(x,n.ahead=24,running=TRUE,applyfun=NULL,cores=NULL,verbose
     if(verbose) cat(paste("Start computation on ", cores, " cores", " (",thindraws," stable draws in total).",sep=""),"\n")
     imp.obj <- applyfun(1:thindraws,function(irep){
       irfa <- .irf.girf.sims(invG=Ginv_large[,,irep],
-                             lF=adrop(F_large[,,,irep,drop=FALSE],drop=1),
+                             lF=adrop(F_large[,,,irep,drop=FALSE],drop=4),
                              gcov=S_large[,,irep],
                              x,horizon=n.ahead)$impl
       GFEVD <- .mk_fevd.sims(irfa)
@@ -279,7 +279,7 @@ gfevd.bgvar<-function(x,n.ahead=24,running=TRUE,applyfun=NULL,cores=NULL,verbose
     }
     GFEVD_post[,,,1] <- apply(GFEVD_draws,c(2,3,4),quantile,.16,na.rm=TRUE)
     GFEVD_post[,,,2] <- apply(GFEVD_draws,c(2,3,4),median,na.rm=TRUE)
-    GFEVD_post[,,,3] <- apply(GFEVD_draws,c(2,3,4),quantile,.16,na.rm=TRUE)
+    GFEVD_post[,,,3] <- apply(GFEVD_draws,c(2,3,4),quantile,.84,na.rm=TRUE)
   }
   #----------------------------------------------------------------------------------------------------------------
   out <- structure(list(FEVD=GFEVD_post,

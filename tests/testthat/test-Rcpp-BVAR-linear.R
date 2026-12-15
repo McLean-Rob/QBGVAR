@@ -1,7 +1,7 @@
 test_that("Rcpp BVAR_linear samples covariance rows with three and four equations", {
   # Call the compiled entry point directly. The public country wrapper catches
   # C++ errors and falls back to R, which would hide this regression.
-  cpp <- getFromNamespace("BVAR_linear", "BGVAR")
+  cpp <- getFromNamespace("BVAR_linear", "QBGVAR")
   for(M in c(3L, 4L)) {
     set.seed(318)
     hyperparam <- list(
@@ -48,7 +48,7 @@ test_that("Rcpp BVAR_linear samples covariance rows with three and four equation
         reference_args$hyperpara <- hyperparam
         reference_args$verbose <- FALSE
         set.seed(921)
-        reference <- do.call(getFromNamespace(".BVAR_linear_R", "BGVAR"), reference_args)
+        reference <- do.call(getFromNamespace(".BVAR_linear_R", "QBGVAR"), reference_args)
         expect_equal(fit$L_store, reference$L_store, tolerance=1e-10)
         expect_equal(unname(fit$A_store), unname(reference$A_store), tolerance=1e-10)
       }

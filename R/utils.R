@@ -377,7 +377,12 @@
     bvar <- structure("message",class=c("try-error","character"))
   }
   if(is(bvar,"try-error")){
-    # Rcpp::sourceCpp("./src/do_rgig1.cpp")
+    # QBGVAR: BGVAR fell back to the (much slower) R sampler silently. Warn so that a
+    # failure of the C++ sampler is visible, and say why it happened.
+    if(!use_R){
+      warning("The C++ sampler failed for country model '", cN[cc], "'; falling back to the slower R sampler. ",
+              "C++ error: ", conditionMessage(attr(bvar, "condition")), call. = FALSE)
+    }
     bvar<-try(.BVAR_linear_R(Yraw,Wraw,Exraw,lags,draws,burnin,thin,TRUE,trend,SV,
                              prior_in,default_hyperpara,TRUE,setting_store), silent=TRUE)
   }
@@ -1342,7 +1347,7 @@
 #' @importFrom stats median
 #' @importFrom utils memory.limit
 #' @noRd
-.gvar.stacking.wrapper<-function(xglobal,plag,globalpost,draws,thin,trend,eigen,trim,verbose){
+.gvar.stacking.wrapper<-function(xglobal,plag,globalpost,draws,thin,trend,eigen,trim,verbose,cores=1){
   results <- tryCatch(
     {
       bigT      <- nrow(xglobal)
@@ -1361,7 +1366,8 @@
                            thin       = as.integer(thin), 
                            trend      = trend, 
                            eigen      = TRUE, 
-                           verbose    = verbose)
+                           verbose    = verbose,
+                           ncores     = as.integer(cores))
       A_large    <- out$A_large
       for(pp in 1:plag){
         F_large[,,pp,] <- out$F_large[,((bigK*(pp-1))+1):(bigK*pp),,drop=FALSE]

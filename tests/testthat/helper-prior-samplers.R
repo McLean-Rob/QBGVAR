@@ -25,10 +25,10 @@ prior_sample <- function(implementation, prior, hyperpara = list(),
     setting_store = store
   )
   if (implementation == "C++") {
-    sampler <- getFromNamespace("BVAR_linear", "BGVAR")
+    sampler <- getFromNamespace("BVAR_linear", "QBGVAR")
     args$hyperparam <- defaults
   } else {
-    sampler <- getFromNamespace(".BVAR_linear_R", "BGVAR")
+    sampler <- getFromNamespace(".BVAR_linear_R", "QBGVAR")
     args$hyperpara <- defaults
     args$verbose <- FALSE
   }

@@ -27,10 +27,10 @@ ssvs_sample <- function(implementation, p_i, q_ij, equal_scales = FALSE,
                          vola_pars = FALSE)
   )
   if (implementation == "C++") {
-    sampler <- getFromNamespace("BVAR_linear", "BGVAR")
+    sampler <- getFromNamespace("BVAR_linear", "QBGVAR")
     args$hyperparam <- hyperpara
   } else {
-    sampler <- getFromNamespace(".BVAR_linear_R", "BGVAR")
+    sampler <- getFromNamespace(".BVAR_linear_R", "QBGVAR")
     args$hyperpara <- hyperpara
     args$verbose <- FALSE
   }

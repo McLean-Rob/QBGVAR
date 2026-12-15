@@ -1,3 +1,11 @@
+QBGVAR 0.0.0.9000 (development)
+- Forked from BGVAR 2.7.0 (GPL-3). See README for the list of changes.
+- Fixed gfevd(running=FALSE): it failed, and its high84 band used the 16th percentile.
+- Faster global stacking (stores converted once, eigenvalues only, parallel over draws); bit-identical results.
+- Warn when the C++ sampler fails instead of silently falling back to R.
+
+BGVAR history below.
+
 Change in Version 2.7.0
 - Fixed FEVD handling of explicitly supplied rotations and empty variable selections; historical decomposition now reports its identification scheme correctly.
 - Corrected vcov() posterior quantiles by transforming covariance matrices for each posterior draw before summarizing. Fixed repeated logLik() calls and quantile-specific likelihood summaries; aligned likelihood and DIC trends with estimation.

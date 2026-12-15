@@ -17,8 +17,8 @@ do_rgig1 <- function(lambda, chi, psi) {
 
 #' @name gvar_stacking
 #' @noRd
-gvar_stacking <- function(xglobal, plag, globalpost, draws, thin, trend, eigen, verbose) {
-    .Call(`_QBGVAR_gvar_stacking`, xglobal, plag, globalpost, draws, thin, trend, eigen, verbose)
+gvar_stacking <- function(xglobal, plag, globalpost, draws, thin, trend, eigen, verbose, ncores = 1L) {
+    .Call(`_QBGVAR_gvar_stacking`, xglobal, plag, globalpost, draws, thin, trend, eigen, verbose, ncores)
 }
 
 #' @name globalLik

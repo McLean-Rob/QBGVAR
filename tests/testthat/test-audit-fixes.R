@@ -54,7 +54,7 @@ test_that("plotting supports unequal lags and a single forecast quantile", {
 })
 
 test_that("parallel core presets resolve to valid counts", {
-  normalize <- getFromNamespace(".normalize_cores", "BGVAR")
+  normalize <- getFromNamespace(".normalize_cores", "QBGVAR")
   expect_null(normalize(NULL))
   expect_gte(normalize("half"), 1)
   expect_gte(normalize("all"), normalize("half"))
@@ -70,7 +70,7 @@ test_that("Excel sheet exclusions accept integer and double indices", {
     excel_sheets=function(...) c("AA", "BB"),
     excel_format=function(...) "xlsx",
     read_xlsx=function(path, sheet, ...) data.frame(y=1:3, p=4:6),
-    .package="BGVAR")
+    .package="QBGVAR")
   expect_named(excel_to_list(file, first_column_as_time=FALSE, skipsheet=1), "BB")
   expect_named(excel_to_list(file, first_column_as_time=FALSE, skipsheet=1L), "BB")
   expect_named(excel_to_list(file, first_column_as_time=FALSE, skipsheet="AA"), "BB")

@@ -1,19 +1,42 @@
 // [[Rcpp::depends(RcppArmadillo)]]
 #include <RcppArmadillo.h>
+// [[Rcpp::depends(RcppParallel)]]
+#include <RcppParallel.h>
 #include <stdlib.h>
 #include "helper.h"
 
 using namespace Rcpp;
 using namespace arma;
 
+
+// QBGVAR: spectral radius of the companion matrix for each draw, computed in parallel.
+// No R API is touched inside the worker, so it is safe to run on RcppParallel threads.
+struct SpectralRadiusWorker : public RcppParallel::Worker {
+  const arma::cube& F; const int bigK; const int plag; arma::vec& out;
+  SpectralRadiusWorker(const arma::cube& F_, int bigK_, int plag_, arma::vec& out_) : F(F_), bigK(bigK_), plag(plag_), out(out_) {}
+  void operator()(std::size_t begin, std::size_t end){
+    for(std::size_t irep = begin; irep < end; irep++){
+      arma::mat MM(bigK*plag, bigK*plag, arma::fill::zeros);
+      MM.submat(0,0,bigK-1,bigK*plag-1) = F.slice(irep);
+      if(plag>1) MM.submat(bigK,0,bigK*plag-1,bigK*plag-bigK-1).eye();
+      arma::cx_vec eigval = arma::eig_gen(MM);
+      out(irep) = arma::abs(eigval).max();
+    }
+  }
+};
+
 //' @name gvar_stacking
 //' @noRd
 //[[Rcpp::export]]
 List gvar_stacking(const arma::mat xglobal, const int plag, const Rcpp::List globalpost, const int draws, const int thin,
-                   const bool trend, const bool eigen, const bool verbose) {
+                   const bool trend, const bool eigen, const bool verbose, const int ncores = 1) {
   //----------------------------------------------------------------------------------------------------------------------
   // GET INPUTS
   //----------------------------------------------------------------------------------------------------------------------
+  // QBGVAR: BGVAR 2.7.0 converted every country's full posterior store from R to Armadillo
+  // inside the draw loop (once per draw and country) and grew G, S and H with join_* calls.
+  // Here each store is converted once, before the loop, and the global matrices are filled
+  // block-wise. The algebra and the order of operations are unchanged, so results are identical.
   const int bigK = xglobal.n_cols;
   const int N = globalpost.size();
   
@@ -28,99 +51,61 @@ List gvar_stacking(const arma::mat xglobal, const int plag, const Rcpp::List glo
   arma::cube Ginv_large(bigK,bigK,thindraws);
   arma::cube F_large(bigK,bigK*plag,thindraws);
   
-  arma::vec a1, b1;
+  // convert country stores once
+  std::vector<arma::cube> Lambda0_c(N), Sigma_c(N);
+  std::vector<arma::mat> a0_c(N), a1_c(N), W_c(N);
+  std::vector<std::vector<arma::cube> > Phi_c(N), Lambda_c(N);
+  std::vector<int> M_c(N), row_c(N);
+  int row = 0;
+  for(int cc = 0; cc < N; cc++){
+    Rcpp::List VAR   = globalpost[cc];
+    arma::mat Y      = VAR["Y"];
+    M_c[cc]          = Y.n_cols;
+    row_c[cc]        = row;
+    row             += M_c[cc];
+    W_c[cc]          = Rcpp::as<arma::mat>(VAR["W"]);
+    Rcpp::List store = VAR["store"];
+    Rcpp::List Phi   = store["Phistore"];
+    Rcpp::List Lambda= store["Lambdastore"];
+    Lambda0_c[cc]    = Rcpp::as<arma::cube>(store["Lambda0store"]);
+    Sigma_c[cc]      = Rcpp::as<arma::cube>(store["SIGMAmed_store"]);
+    a0_c[cc]         = Rcpp::as<arma::mat>(store["a0store"]);
+    if(trend) a1_c[cc] = Rcpp::as<arma::mat>(store["a1store"]);
+    Phi_c[cc].resize(plag); Lambda_c[cc].resize(plag);
+    for(int pp = 0; pp < plag; pp++){
+      Phi_c[cc][pp]    = Rcpp::as<arma::cube>(Phi[pp]);
+      Lambda_c[cc][pp] = Rcpp::as<arma::cube>(Lambda[pp]);
+    }
+  }
+  if(row != bigK) Rcpp::stop("gvar_stacking: country models do not add up to the number of global variables.");
+  
+  arma::mat G(bigK, bigK), S(bigK, bigK);
+  arma::vec a0(bigK), a1(bigK);
+  std::vector<arma::mat> H(plag, arma::mat(bigK, bigK));
   //---------------------------------------------------------------------------------------------
-  //vec prog_rep_points = round(linspace(0, thindraws, 50));
-  //bool display_progress = true;
-  //Progress prog(50, verbose);
   for(int irep = 0; irep < thindraws; irep++){
-    // patient 0
-    List VAR = globalpost[0];
-    mat Y = VAR["Y"];
-    mat W = VAR["W"];
-    unsigned int M = Y.n_cols;
-    
-    List store   = VAR["store"];
-    List Phi     = store["Phistore"];
-    List Lambda  = store["Lambdastore"];
-    cube Lambda0 = store["Lambda0store"];
-    cube Sigma   = store["SIGMAmed_store"];
-    mat a0store  = store["a0store"];
-    
-    mat Lambda0irep = Lambda0.slice(irep);
-    arma::colvec a0 = a0store.col(irep);
-    arma::mat A0 = join_rows(eye(M,M),-Lambda0irep.t());
-    arma::mat G  = A0*W;
-    arma::mat S  = Sigma.slice(irep);
-    if(trend){
-      mat a1store = store["a1store"];
-      a1 = a1store.col(irep);
-    }
-    List H(plag);
-    for(int pp=0; pp < plag; pp++){
-      arma::cube Lambda_p = Lambda[pp]; 
-      arma::cube Phi_p = Phi[pp]; 
-      arma::mat Lambdairep = Lambda_p.slice(irep);
-      arma::mat Phiirep = Phi_p.slice(irep);
-      
-      mat H0 = join_rows(Phiirep.t(),Lambdairep.t())*W;
-      H[pp]=H0;
-    }
-    // all others -- start at 1
-    for(int cc = 1; cc < N; cc++){
-      List VAR = globalpost[cc];
-      arma::mat Y = VAR["Y"];
-      arma::mat W = VAR["W"];
-      unsigned int M = Y.n_cols;
-      
-      Rcpp::List store   = VAR["store"];
-      Rcpp::List Phi     = store["Phistore"];
-      Rcpp::List Lambda  = store["Lambdastore"];
-      arma::cube Lambda0 = store["Lambda0store"];
-      arma::cube Sigma   = store["SIGMAmed_store"];
-      arma::mat a0store  = store["a0store"];
-      
-      arma::mat Lambda0irep = Lambda0.slice(irep);
-      arma::colvec a01 = a0store.col(irep);
-      arma::mat A1  = join_rows(eye(M,M),-Lambda0irep.t());
-      arma::mat G1  = A1*W;
-      arma::mat S1  = Sigma.slice(irep);
-      // join
-      G  = join_cols(G,G1);
-      a0 = join_cols(a0,a01);
-      if(trend){
-        mat a1store = store["a1store"];
-        vec a11 = a1store.col(irep);
-        a1 = join_cols(a1,a11);
-      }
-      mat S0(S.n_cols,M,fill::zeros);
-      S  = join_rows(S,S0);
-      S1 = join_rows(S0.t(),S1);
-      S  = join_cols(S,S1);
-      for(int pp=0; pp < plag; pp++){
-        arma::cube Lambda_p = Lambda[pp]; 
-        arma::cube Phi_p = Phi[pp]; 
-        arma::mat Lambdairep = Lambda_p.slice(irep);
-        arma::mat Phiirep = Phi_p.slice(irep);
-       
-        mat H1 = join_rows(Phiirep.t(),Lambdairep.t())*W;
-        mat H0 = H[pp];
-        mat H2 = join_cols(H0,H1);
-        H[pp] = H2;
+    S.zeros();
+    for(int cc = 0; cc < N; cc++){
+      const int M = M_c[cc], r0 = row_c[cc], r1 = row_c[cc] + M_c[cc] - 1;
+      arma::mat A0 = join_rows(eye(M,M), -Lambda0_c[cc].slice(irep).t());
+      G.rows(r0, r1) = A0*W_c[cc];
+      a0.subvec(r0, r1) = a0_c[cc].col(irep);
+      if(trend) a1.subvec(r0, r1) = a1_c[cc].col(irep);
+      S.submat(r0, r0, r1, r1) = Sigma_c[cc].slice(irep);
+      for(int pp = 0; pp < plag; pp++){
+        H[pp].rows(r0, r1) = join_rows(Phi_c[cc][pp].slice(irep).t(), Lambda_c[cc][pp].slice(irep).t())*W_c[cc];
       }
     }
     
     mat Ginv = G.i();
-    vec b0   = Ginv*a0;
-    if(trend){b1 = Ginv*a1;}
-    arma::mat F, A;
+    arma::mat F(bigK, bigK*plag), A(bigK, bigK*plag+number_determinants);
     for(int pp=0; pp < plag; pp++){
-      arma::mat temp = H[pp];
-      F = join_rows(F,Ginv*temp); A = join_rows(A,Ginv*temp);
+      arma::mat temp = Ginv*H[pp];
+      F.cols(pp*bigK, (pp+1)*bigK-1) = temp;
+      A.cols(pp*bigK, (pp+1)*bigK-1) = temp;
     }
-    A = join_rows(A,b0);
-    if(trend){A = join_rows(A,b1);}
-    
+    A.col(bigK*plag) = Ginv*a0;
+    if(trend){A.col(bigK*plag+1) = Ginv*a1;}
     
     // save
     F_large.slice(irep) = F;
@@ -128,25 +113,15 @@ List gvar_stacking(const arma::mat xglobal, const int plag, const Rcpp::List glo
     S_large.slice(irep) = S;
     Ginv_large.slice(irep) = Ginv;
   
-    // compute eigenvalues
-    if(eigen){
-      arma::mat MM(bigK*plag, bigK*plag, fill::zeros); MM.submat(0,0,bigK-1,bigK*plag-1) = F;
-      if(plag>1) MM.submat(bigK,0,bigK*plag-1,bigK*plag-bigK-1).eye();
-      cx_vec eigval; cx_mat eigvec; eig_gen(eigval, eigvec, MM);
-      F_eigen(irep) = abs(eigval).max();
-    }
-    
-    //if(verbose){
-      // Increment progress bar
-      //if (any(prog_rep_points == irep)){
-      //  prog.increment();
-      //}
-    //}
     // check user interruption
     if(irep % 200 == 0)
       Rcpp::checkUserInterrupt();
   }
   //---------------------------------------------------------------------------------------------
+  if(eigen){
+    SpectralRadiusWorker worker(F_large, bigK, plag, F_eigen);
+    RcppParallel::parallelFor(0, thindraws, worker, 1, ncores);
+  }
   return List::create(Named("F_large")=F_large,
                       Named("S_large")=S_large,
                       Named("Ginv_large")=Ginv_large,
