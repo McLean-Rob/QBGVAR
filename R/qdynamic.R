@@ -41,6 +41,15 @@
 #'
 #' Ando, T., Greenwood-Nimmo, M. and Y. Shin (2022) Quantile connectedness: modeling tail behavior in the
 #' topology of financial networks. \emph{Management Science}, 68(4), 2401-2431.
+#' @examples
+#' \donttest{
+#' data(testdata)
+#' growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+#' model <- qbgvar(growth, W.test, tau = c(0.25, 0.75), draws = 200, burnin = 200, chains = 1,
+#'                 mean.args = list(draws = 200, burnin = 200, SV = TRUE), verbose = FALSE)
+#' dyn <- connectedness_dynamic(model, method = "sv", horizon = 8, by = "country", verbose = FALSE)
+#' head(as.data.frame(dyn))
+#' }
 #' @export
 connectedness_dynamic <- function(x, method = c("sv", "rolling"), horizon = 12, by = c("variable", "country"),
                                   variables = NULL, tau = NULL, window = NULL, step = 1, mean = TRUE,
@@ -196,6 +205,15 @@ as.data.frame.qbgvar.dyncon <- function(x, ...) x$summary
 #' @param model Model name (e.g. \code{"mean"} or \code{"q0.05"}) for dynamic results.
 #' @param date Date for dynamic results (default: the last one).
 #' @return A matrix transmitter x receiver of net pairwise spillovers (percent).
+#' @examples
+#' \donttest{
+#' data(testdata)
+#' growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+#' model <- qbgvar(growth, W.test, tau = c(0.25, 0.75), draws = 200, burnin = 200, chains = 1,
+#'                 mean.args = list(draws = 200, burnin = 200, SV = TRUE), verbose = FALSE)
+#' dyn <- connectedness_dynamic(model, method = "sv", horizon = 8, by = "country", verbose = FALSE)
+#' net_pairwise(dyn, model = "mean")
+#' }
 #' @export
 net_pairwise <- function(x, model = NULL, date = NULL){
   if(inherits(x, "qbgvar.dyncon")){
@@ -223,6 +241,15 @@ net_pairwise <- function(x, model = NULL, date = NULL){
 #' @param models Models to show (default: all).
 #' @param ... Not used.
 #' @return A \code{ggplot} object.
+#' @examples
+#' \donttest{
+#' data(testdata)
+#' growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+#' model <- qbgvar(growth, W.test, tau = c(0.25, 0.75), draws = 200, burnin = 200, chains = 1,
+#'                 mean.args = list(draws = 200, burnin = 200, SV = TRUE), verbose = FALSE)
+#' dyn <- connectedness_dynamic(model, method = "sv", horizon = 8, by = "country", verbose = FALSE)
+#' if(requireNamespace("ggplot2", quietly = TRUE)) plot(dyn)
+#' }
 #' @export
 plot.qbgvar.dyncon <- function(x, type = c("total", "net", "to", "from"), units = NULL, models = NULL, ...){
   if(!requireNamespace("ggplot2", quietly = TRUE)) stop("Package 'ggplot2' is needed for this plot.")
@@ -260,6 +287,15 @@ plot.qbgvar.dyncon <- function(x, type = c("total", "net", "to", "from"), units 
 #' @param threshold Drop net spillovers below this value (percent) to keep the diagram readable.
 #' @param ... Passed to \code{circlize::chordDiagram}.
 #' @return Invisibly, the data frame of links (from, to, value).
+#' @examples
+#' \donttest{
+#' data(testdata)
+#' growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+#' model <- qbgvar(growth, W.test, tau = c(0.25, 0.75), draws = 200, burnin = 200, chains = 1,
+#'                 mean.args = list(draws = 200, burnin = 200, SV = TRUE), verbose = FALSE)
+#' dyn <- connectedness_dynamic(model, method = "sv", horizon = 8, by = "country", verbose = FALSE)
+#' if(requireNamespace("circlize", quietly = TRUE)) chord_connectedness(dyn, model = "mean")
+#' }
 #' @export
 chord_connectedness <- function(x, model = NULL, date = NULL, threshold = 0, ...){
   if(!requireNamespace("circlize", quietly = TRUE)) stop("Package 'circlize' is needed for chord diagrams.")

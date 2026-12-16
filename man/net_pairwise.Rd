@@ -21,3 +21,13 @@ Net pairwise spillovers from a static or dynamic connectedness result:
 \eqn{NPS_{ij} = \tilde\theta_{ji} - \tilde\theta_{ij}}, positive when \eqn{i} transmits more to
 \eqn{j} than it receives from \eqn{j}.
 }
+\examples{
+\donttest{
+data(testdata)
+growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+model <- qbgvar(growth, W.test, tau = c(0.25, 0.75), draws = 200, burnin = 200, chains = 1,
+                mean.args = list(draws = 200, burnin = 200, SV = TRUE), verbose = FALSE)
+dyn <- connectedness_dynamic(model, method = "sv", horizon = 8, by = "country", verbose = FALSE)
+net_pairwise(dyn, model = "mean")
+}
+}

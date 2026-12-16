@@ -26,3 +26,9 @@ Ratio of mean quantile scores of two forecasts of the same quantile and a Diebol
 test on the loss differential (Newey-West variance with \code{h - 1} lags and the Harvey, Leybourne and
 Newbold small-sample correction).
 }
+\examples{
+set.seed(1)
+y <- rnorm(200)
+q <- rep(qnorm(0.05), 200)          # correct 5\% quantile forecasts
+qs_compare(y, q, q - 0.5, tau = 0.05)
+}

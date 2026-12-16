@@ -28,6 +28,17 @@ Effect on the \eqn{\tau}-quantile of \code{response} at horizon \code{horizon} o
 the equation of \code{shock} at its \eqn{\theta}-quantile, for a grid of \eqn{\theta} and \eqn{\tau}
 (in the spirit of Sim and Zhou, 2015, within the global system).
 }
+\examples{
+\donttest{
+data(testdata)
+growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+                mean.model = FALSE, verbose = FALSE)
+qq <- qq_surface(model, shock = "US.stir", response = "EA.y", theta = c(0.25, 0.75),
+                 tau = c(0.25, 0.75), horizon = 2, draws = 50, paths = 20)
+qq
+}
+}
 \references{
 Sim, N. and H. Zhou (2015) Oil prices, US stock return, and the dependence between their
 quantiles. \emph{Journal of Banking & Finance}, 55, 1-8.

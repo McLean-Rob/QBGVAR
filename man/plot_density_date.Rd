@@ -20,3 +20,15 @@ A \code{ggplot} object.
 The fitted skewed t density at one origin, against the unconditional density and the
 Gaussian predictive density of the mean BGVAR, with GaR and the realized value marked.
 }
+\examples{
+\donttest{
+data(testdata)
+growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+                mean.model = FALSE, verbose = FALSE)
+fc <- qforecast(model, variables = "US.y", horizons = 1, origins = 50:74, draws = 20, paths = 20,
+                verbose = FALSE)
+dens <- density_fit(fc)
+if(requireNamespace("ggplot2", quietly = TRUE)) plot_density_date(dens, dens$fit$origin[1])
+}
+}

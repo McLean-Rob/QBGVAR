@@ -17,3 +17,14 @@ A \code{ggplot} object.
 \description{
 Heat map of a quantile-on-quantile surface
 }
+\examples{
+\donttest{
+data(testdata)
+growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+                mean.model = FALSE, verbose = FALSE)
+qq <- qq_surface(model, shock = "US.stir", response = "EA.y", theta = c(0.25, 0.75),
+                 tau = c(0.25, 0.75), horizon = 2, draws = 50, paths = 20)
+if(requireNamespace("ggplot2", quietly = TRUE)) plot_qq_surface(qq)
+}
+}

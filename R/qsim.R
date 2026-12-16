@@ -44,6 +44,15 @@
 #' simulation (scenario 1 is the baseline), and the settings.
 #' @references Chavleishvili, S. and S. Manganelli (2024) Forecasting and stress testing with quantile
 #' vector autoregression. \emph{Journal of Applied Econometrics}, 39(1), 66-85.
+#' @examples
+#' \donttest{
+#' data(testdata)
+#' growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+#' model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+#'                 mean.model = FALSE, verbose = FALSE)
+#' sim <- qsimulate(model, shock = "US.stir", theta = 0.9, n.ahead = 4, draws = 50, paths = 20)
+#' sim
+#' }
 #' @export
 qsimulate <- function(x, shock, theta, type = c("quantile", "impulse"), responses = NULL, n.ahead = 12,
                       periods = 0, draws = 200, paths = 50, start = NULL, tails = c("exponential", "clamp"),
@@ -107,6 +116,15 @@ qsimulate <- function(x, shock, theta, type = c("quantile", "impulse"), response
 #' @return A data frame with \code{response}, \code{horizon}, \code{scenario}, \code{prob},
 #' \code{baseline}, \code{scenario_value} and \code{effect} (scenario minus baseline), plus the effect on
 #' the mean (\code{prob = NA}).
+#' @examples
+#' \donttest{
+#' data(testdata)
+#' growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+#' model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+#'                 mean.model = FALSE, verbose = FALSE)
+#' sim <- qsimulate(model, shock = "US.stir", theta = 0.9, n.ahead = 4, draws = 50, paths = 20)
+#' head(distributional_response(sim, probs = c(0.05, 0.5, 0.95)))
+#' }
 #' @export
 distributional_response <- function(sim, probs = c(0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95)){
   if(!inherits(sim, "qbgvar.sim")) stop("'sim' must be a 'qbgvar.sim' object.")
@@ -146,6 +164,16 @@ distributional_response <- function(sim, probs = c(0.05, 0.10, 0.25, 0.50, 0.75,
 #' quantile), and \code{data}, the same in long format.
 #' @references Sim, N. and H. Zhou (2015) Oil prices, US stock return, and the dependence between their
 #' quantiles. \emph{Journal of Banking & Finance}, 55, 1-8.
+#' @examples
+#' \donttest{
+#' data(testdata)
+#' growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+#' model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+#'                 mean.model = FALSE, verbose = FALSE)
+#' qq <- qq_surface(model, shock = "US.stir", response = "EA.y", theta = c(0.25, 0.75),
+#'                  tau = c(0.25, 0.75), horizon = 2, draws = 50, paths = 20)
+#' qq
+#' }
 #' @export
 qq_surface <- function(x, shock, response, theta = x$tau, tau = x$tau, horizon = 4, ...){
   if(length(response) != 1) stop("'response' must be one variable name.")

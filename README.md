@@ -17,7 +17,9 @@ Investment-at-Risk analysis. It is under active development (phase 3 of the plan
 | 4b | GIRF and fan-chart graphics with bands, Excel export | done |
 | 4c | Out-of-sample evaluation, quantile backtests, conformal calibration (split, ACI) | done |
 | 4d | Generalized Bayes (Hardy-Korobilis) bands with HAC-calibrated learning rate | in review |
-| 5 | Vignette, R Journal article, CRAN | planned |
+| 5a | Vignette | in review |
+| 5b | CRAN preparation: examples, documentation, data encoding, cran-comments | in review |
+| 5c | R Journal article | planned |
 
 ## Quick start
 

@@ -23,3 +23,13 @@ Draws the net pairwise spillovers of one model and date as a chord diagram (pack
 \pkg{circlize}); each chord goes from the net transmitter to the net receiver and its width is the
 net spillover.
 }
+\examples{
+\donttest{
+data(testdata)
+growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+model <- qbgvar(growth, W.test, tau = c(0.25, 0.75), draws = 200, burnin = 200, chains = 1,
+                mean.args = list(draws = 200, burnin = 200, SV = TRUE), verbose = FALSE)
+dyn <- connectedness_dynamic(model, method = "sv", horizon = 8, by = "country", verbose = FALSE)
+if(requireNamespace("circlize", quietly = TRUE)) chord_connectedness(dyn, model = "mean")
+}
+}

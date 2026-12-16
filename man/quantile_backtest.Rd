@@ -34,6 +34,12 @@ constant, \code{lags} lagged hits and the forecast.
 For multi-step forecasts hits are serially correlated by construction, so the independence and DQ tests
 are informative mainly for one-step forecasts.
 }
+\examples{
+set.seed(1)
+y <- rnorm(200)
+q <- rep(qnorm(0.05), 200)          # correct 5\% quantile forecasts
+quantile_backtest(y, q, tau = 0.05)
+}
 \references{
 Kupiec, P. (1995) Techniques for verifying the accuracy of risk measurement models. \emph{Journal of
 Derivatives}, 3(2), 73-84.

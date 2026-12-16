@@ -20,3 +20,13 @@ the mean (\code{prob = NA}).
 Quantiles of the simulated predictive distribution with and without the scenario, and
 their difference, by response variable and horizon.
 }
+\examples{
+\donttest{
+data(testdata)
+growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+                mean.model = FALSE, verbose = FALSE)
+sim <- qsimulate(model, shock = "US.stir", theta = 0.9, n.ahead = 4, draws = 50, paths = 20)
+head(distributional_response(sim, probs = c(0.05, 0.5, 0.95)))
+}
+}

@@ -61,6 +61,18 @@ of the value axis, coloured by height on a blue-green-yellow scale, an oblique v
 first origin at the back, density contours projected on a plane below the surface and a light grey
 grid on the back walls.
 }
+\examples{
+\donttest{
+data(testdata)
+growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+                mean.model = FALSE, verbose = FALSE)
+fc <- qforecast(model, variables = "US.y", horizons = 1, origins = 50:74, draws = 20, paths = 20,
+                verbose = FALSE)
+dens <- density_fit(fc)
+plot_density3d(dens)
+}
+}
 \references{
 Adrian, T., Boyarchenko, N. and D. Giannone (2019) Vulnerable growth. \emph{American
 Economic Review}, 109(4), 1263-1289.

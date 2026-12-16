@@ -300,6 +300,11 @@ resid.corr.test=function(obj, lag.cor=1, alpha=0.95, dig1=5, dig2=3){
 }
 
 #' @name matrix_to_list
+#' @examples
+#' data(testdata)
+#' m <- list_to_matrix(testdata)
+#' l <- matrix_to_list(m)
+#' names(l)
 #' @export
 #' @title Convert Input Matrix to List
 #' @description Converts a big input matrix to an appropriate list for use of \code{bgvar}. 
@@ -331,6 +336,10 @@ matrix_to_list <- function(datamat){
 }
 
 #' @name list_to_matrix
+#' @examples
+#' data(testdata)
+#' m <- list_to_matrix(testdata)
+#' dim(m)
 #' @export
 #' @title Convert Input List to Matrix
 #' @description Converts a list to an appropriate input matrix for use of \code{bgvar}. 
@@ -361,6 +370,17 @@ list_to_matrix <- function(datalist){
 }
 
 #' @name excel_to_list
+#' @examples
+#' \donttest{
+#' if(requireNamespace("writexl", quietly = TRUE)){
+#'   data(testdata)
+#'   file <- tempfile(fileext = ".xlsx")
+#'   dates <- format(seq(as.Date("1995-01-01"), by = "quarter", length.out = nrow(testdata$US)))
+#'   writexl::write_xlsx(lapply(testdata, function(x) data.frame(time = dates, x)), file)
+#'   l <- excel_to_list(file)
+#'   names(l)
+#' }
+#' }
 #' @export
 #' @title Read Data from Excel
 #' @description Reads a spreadsheet from excel and converts it to a list for use of \code{bgvar}.

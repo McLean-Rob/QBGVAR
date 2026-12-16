@@ -19,3 +19,12 @@ A data frame with columns \code{country}, \code{tau}, \code{equation}, \code{reg
 \description{
 Returns posterior summaries of the quantile regression coefficients in long format.
 }
+\examples{
+\donttest{
+data(testdata)
+growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+                mean.model = FALSE, verbose = FALSE)
+head(coef(model))
+}
+}

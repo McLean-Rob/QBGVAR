@@ -22,3 +22,14 @@ A data frame with one row per variable, horizon, quantile and calibration.
 Runs \code{\link{quantile_backtest}} for every variable, horizon and quantile of a
 \code{qbgvar.oos} object, for the raw forecasts and for their conformal calibrations.
 }
+\examples{
+\donttest{
+data(testdata)
+growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+                mean.model = FALSE, verbose = FALSE)
+oos <- qbgvar_oos(model, variables = "US.y", start = 55, refit.every = 5, draws = 100, burnin = 100,
+                  verbose = FALSE)
+evaluate_oos(oos, tau = c(0.25, 0.75), calibration = c("none", "aci"))
+}
+}

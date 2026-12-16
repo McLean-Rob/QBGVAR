@@ -55,6 +55,14 @@ which keeps long-run coverage at \eqn{\tau} even under distribution shift.
 The first \code{min.cal} forecasts are left uncalibrated. When the ACI level leaves (0, 1), the
 adjustment is set beyond the smallest (largest) past score by their range.
 }
+\examples{
+set.seed(1)
+y <- rnorm(200)
+q <- rep(qnorm(0.05), 200)          # correct 5\% quantile forecasts
+q_bad <- q + 0.5                     # too high: covers too often
+q_aci <- conformal_quantiles(y, q_bad, tau = 0.05, method = "aci")
+c(raw = mean(y < q_bad), aci = mean(y < q_aci, na.rm = TRUE))
+}
 \references{
 Romano, Y., Patterson, E. and E. Candes (2019) Conformalized quantile regression. \emph{Advances in Neural
 Information Processing Systems}, 32.

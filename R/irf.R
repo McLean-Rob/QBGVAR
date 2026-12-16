@@ -641,6 +641,11 @@ print.bgvar.irf <- function(x, ...){
 #' @details Depending on the identification scheme a different \code{shockinfo} argument in the \code{irf} function is needed. To handle this convenient, an appropriate data.frame with is created with this function.
 #' @usage get_shockinfo(ident="chol", nr_rows=1)
 #' @seealso \code{\link{irf}}
+#' @return A data frame with one row per shock, to be completed and passed to \code{irf}.
+#' @examples
+#' shockinfo <- get_shockinfo("girf")
+#' shockinfo$shock <- "US.stir"
+#' shockinfo
 #' @export
 get_shockinfo <- function(ident="chol", nr_rows=1){
   ident <- match.arg(ident, c("chol", "girf", "sign"))
@@ -675,6 +680,12 @@ get_shockinfo <- function(ident="chol", nr_rows=1){
 #' @param horizon.fillup Default set to \code{TRUE}, horizon specified up to given horizon. Otherwise just one specific horizon is restricted.
 #' @details This is only possible for sign restriction, hence if \code{ident="sign"} in \code{get_shockinfo()}.
 #' @seealso \code{\link{irf}}
+#' @return The \code{shockinfo} data frame with the new restrictions added.
+#' @examples
+#' shockinfo <- get_shockinfo("sign")
+#' shockinfo <- add_shockinfo(shockinfo, shock = "US.stir", restriction = c("US.y", "US.Dp"),
+#'                            sign = c("<", "<"), horizon = c(1, 1), prob = 1, scale = 1)
+#' shockinfo
 #' @export
 add_shockinfo <- function(shockinfo=NULL, shock=NULL, restriction=NULL, sign=NULL, horizon=NULL, prob=NULL, scale=NULL, global=NULL, horizon.fillup=TRUE){
   if(is.null(shockinfo)){

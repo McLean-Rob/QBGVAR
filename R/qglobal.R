@@ -30,6 +30,15 @@
 #' @return The \code{qbgvar} object with an element \code{global}: a list with one \code{bgvar}-compatible
 #' object per quantile level (usable with \code{\link{irf}}, \code{\link{gfevd}} and friends), plus the
 #' share of stable draws per quantile in \code{global_info}.
+#' @examples
+#' \donttest{
+#' data(testdata)
+#' growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+#' model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+#'                 mean.model = FALSE, verbose = FALSE)
+#' model <- qbgvar_global(model, draws = 100, verbose = FALSE)
+#' names(model$global)
+#' }
 #' @export
 qbgvar_global <- function(x, draws = 1000, eigen = 1.05, tau = x$tau, cores = NULL, verbose = TRUE){
   if(!inherits(x, "qbgvar")) stop("'x' must be a 'qbgvar' object.")
@@ -129,6 +138,17 @@ qbgvar_global <- function(x, draws = 1000, eigen = 1.05, tau = x$tau, cores = NU
 #' @return An object of class \code{qbgvar.irf}: a list with the \code{bgvar.irf} objects in \code{models}
 #' (named \code{"mean"} and by quantile) and a long data frame in \code{data} with columns \code{model},
 #' \code{tau}, \code{response}, \code{shock}, \code{horizon}, \code{stat} and \code{value}.
+#' @examples
+#' \donttest{
+#' data(testdata)
+#' growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+#' model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+#'                 mean.model = FALSE, verbose = FALSE)
+#' model <- qbgvar_global(model, draws = 100, verbose = FALSE)
+#' shock <- get_shockinfo("girf"); shock$shock <- "US.stir"
+#' resp <- irf(model, n.ahead = 8, shockinfo = shock, verbose = FALSE)
+#' head(as.data.frame(resp))
+#' }
 #' @export
 irf.qbgvar <- function(x, n.ahead = 24, shockinfo = NULL, quantiles = NULL, expert = NULL, verbose = TRUE,
                        ..., tau = NULL, mean = TRUE){
@@ -188,6 +208,16 @@ irf.qbgvar <- function(x, n.ahead = 24, shockinfo = NULL, quantiles = NULL, expe
 #' @param ... Not used.
 #' @return An object of class \code{qbgvar.gfevd}: a list with one array per model in \code{fevd}
 #' (response x shock x horizon, posterior mean) and a long data frame in \code{data}.
+#' @examples
+#' \donttest{
+#' data(testdata)
+#' growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+#' model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+#'                 mean.model = FALSE, verbose = FALSE)
+#' model <- qbgvar_global(model, draws = 100, verbose = FALSE)
+#' fe <- gfevd(model, n.ahead = 8, verbose = FALSE)
+#' head(as.data.frame(fe))
+#' }
 #' @export
 gfevd.qbgvar <- function(x, n.ahead = 24, running = TRUE, applyfun = NULL, cores = NULL, verbose = TRUE,
                          ..., tau = NULL, mean = TRUE, normalize = TRUE){
@@ -243,6 +273,17 @@ gfevd.qbgvar <- function(x, n.ahead = 24, running = TRUE, applyfun = NULL, cores
 #'
 #' Diebold, F. X. and K. Yilmaz (2014) On the network topology of variance decompositions: Measuring the
 #' connectedness of financial firms. \emph{Journal of Econometrics}, 182(1), 119-134.
+#' @examples
+#' \donttest{
+#' data(testdata)
+#' growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+#' model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+#'                 mean.model = FALSE, verbose = FALSE)
+#' model <- qbgvar_global(model, draws = 100, verbose = FALSE)
+#' fe <- gfevd(model, n.ahead = 8, verbose = FALSE)
+#' spill <- connectedness(fe, by = "country")
+#' spill$tables$q0.50
+#' }
 #' @export
 connectedness <- function(x, horizon = NULL, by = c("variable", "country"), variables = NULL){
   if(!inherits(x, "qbgvar.gfevd")) stop("'x' must be a 'qbgvar.gfevd' object (from gfevd() on a qbgvar model).")

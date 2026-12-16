@@ -28,3 +28,17 @@ over shocks and averaged over the variables of the responding country). Impulse 
 long format and as a wide sheet of posterior medians (horizon x response) per model. Uses \pkg{openxlsx}
 when installed (bold header, frozen first row) and \pkg{writexl} otherwise.
 }
+\examples{
+\donttest{
+data(testdata)
+growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+                mean.model = FALSE, verbose = FALSE)
+model <- qbgvar_global(model, draws = 100, verbose = FALSE)
+shock <- get_shockinfo("girf"); shock$shock <- "US.stir"
+resp <- irf(model, n.ahead = 8, shockinfo = shock, verbose = FALSE)
+file <- tempfile(fileext = ".xlsx")
+if(requireNamespace("openxlsx", quietly = TRUE) || requireNamespace("writexl", quietly = TRUE))
+  export_excel(irf = resp, file = file)
+}
+}

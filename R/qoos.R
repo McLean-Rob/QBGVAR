@@ -22,6 +22,16 @@
 #' @param verbose Print progress.
 #' @return An object of class \code{qbgvar.oos}: \code{quantiles} (variable x horizon x origin x tau, at
 #' the quantile levels of the model), \code{realized} (variable x horizon x origin), and the dates.
+#' @examples
+#' \donttest{
+#' data(testdata)
+#' growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+#' model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+#'                 mean.model = FALSE, verbose = FALSE)
+#' oos <- qbgvar_oos(model, variables = "US.y", start = 55, refit.every = 5, draws = 100, burnin = 100,
+#'                   verbose = FALSE)
+#' oos
+#' }
 #' @export
 qbgvar_oos <- function(x, variables, horizons = 1, start = NULL, end = NULL, refit.every = 1, draws = 300,
                        burnin = 300, paths = 20, cores = NULL, seed = 1L, verbose = TRUE){
@@ -119,6 +129,11 @@ print.qbgvar.oos <- function(x, ...){
 #'
 #' Gaglianone, W., Lima, L., Linton, O. and D. Smith (2011) Evaluating value-at-risk models via quantile
 #' regression. \emph{Journal of Business & Economic Statistics}, 29(1), 150-160.
+#' @examples
+#' set.seed(1)
+#' y <- rnorm(200)
+#' q <- rep(qnorm(0.05), 200)          # correct 5% quantile forecasts
+#' quantile_backtest(y, q, tau = 0.05)
 #' @export
 quantile_backtest <- function(y, q, tau, lags = 4){
   ok <- is.finite(y) & is.finite(q); y <- y[ok]; q <- q[ok]
@@ -175,6 +190,11 @@ quantile_backtest <- function(y, q, tau, lags = 4){
 #' @param h Forecast horizon.
 #' @return A one-row data frame with the ratio (below 1: \code{q1} is better), the DM statistic and its
 #' two-sided p-value.
+#' @examples
+#' set.seed(1)
+#' y <- rnorm(200)
+#' q <- rep(qnorm(0.05), 200)          # correct 5% quantile forecasts
+#' qs_compare(y, q, q - 0.5, tau = 0.05)
 #' @export
 qs_compare <- function(y, q1, q2, tau, h = 1){
   ok <- is.finite(y) & is.finite(q1) & is.finite(q2); y <- y[ok]; q1 <- q1[ok]; q2 <- q2[ok]
@@ -222,6 +242,13 @@ qs_compare <- function(y, q1, q2, tau, h = 1){
 #'
 #' Gibbs, I. and E. Candes (2021) Adaptive conformal inference under distribution shift. \emph{Advances in
 #' Neural Information Processing Systems}, 34.
+#' @examples
+#' set.seed(1)
+#' y <- rnorm(200)
+#' q <- rep(qnorm(0.05), 200)          # correct 5% quantile forecasts
+#' q_bad <- q + 0.5                     # too high: covers too often
+#' q_aci <- conformal_quantiles(y, q_bad, tau = 0.05, method = "aci")
+#' c(raw = mean(y < q_bad), aci = mean(y < q_aci, na.rm = TRUE))
 #' @export
 conformal_quantiles <- function(y, q, tau, method = c("split", "aci"), h = 1, window = NULL, gamma = 0.005,
                                 min.cal = 10){
@@ -259,6 +286,16 @@ conformal_quantiles <- function(y, q, tau, method = c("split", "aci"), h = 1, wi
 #' @param calibration Any of \code{"none"}, \code{"split"} and \code{"aci"}.
 #' @param ... Passed to \code{\link{conformal_quantiles}}.
 #' @return A data frame with one row per variable, horizon, quantile and calibration.
+#' @examples
+#' \donttest{
+#' data(testdata)
+#' growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+#' model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+#'                 mean.model = FALSE, verbose = FALSE)
+#' oos <- qbgvar_oos(model, variables = "US.y", start = 55, refit.every = 5, draws = 100, burnin = 100,
+#'                   verbose = FALSE)
+#' evaluate_oos(oos, tau = c(0.25, 0.75), calibration = c("none", "aci"))
+#' }
 #' @export
 evaluate_oos <- function(x, tau = NULL, calibration = c("none", "split", "aci"), ...){
   if(!inherits(x, "qbgvar.oos")) stop("'x' must be a 'qbgvar.oos' object.")

@@ -33,6 +33,18 @@ bootstrap with block length \code{max(h, P^{1/3})}. PITs computed in sample, as 
 \code{\link{qforecast}} on the estimation sample, are informative about fit but are not an
 out-of-sample evaluation.
 }
+\examples{
+\donttest{
+data(testdata)
+growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+                mean.model = FALSE, verbose = FALSE)
+fc <- qforecast(model, variables = "US.y", horizons = 1, origins = 50:74, draws = 20, paths = 20,
+                verbose = FALSE)
+dens <- density_fit(fc)
+pit_test(dens, horizon = 1)
+}
+}
 \references{
 Rossi, B. and T. Sekhposyan (2019) Alternative tests for correct specification of
 conditional predictive densities. \emph{Journal of Econometrics}, 208(2), 638-657.

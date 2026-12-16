@@ -76,6 +76,16 @@ reuse the data, weights, lags, prior and control settings of \code{x}; the numbe
 set by \code{draws} and \code{burnin} (fixed, without automatic stopping) and the windows run in
 parallel over countries and quantiles.
 }
+\examples{
+\donttest{
+data(testdata)
+growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+model <- qbgvar(growth, W.test, tau = c(0.25, 0.75), draws = 200, burnin = 200, chains = 1,
+                mean.args = list(draws = 200, burnin = 200, SV = TRUE), verbose = FALSE)
+dyn <- connectedness_dynamic(model, method = "sv", horizon = 8, by = "country", verbose = FALSE)
+head(as.data.frame(dyn))
+}
+}
 \references{
 Diebold, F. X. and K. Yilmaz (2014) On the network topology of variance decompositions: Measuring the
 connectedness of financial firms. \emph{Journal of Econometrics}, 182(1), 119-134.
