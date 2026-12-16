@@ -29,7 +29,8 @@ SystemRequirements: GNU make
 Imports: abind, bayesm, coda, GIGrvg, graphics, grDevices, knitr, MASS, Matrix,
         methods, parallel, Rcpp (>= 1.0.3), RcppParallel, readxl,
         stats, stochvol (>= 3.0.3), utils, xts, zoo
-Suggests: circlize, ggplot2, openxlsx, posterior, quantreg, testthat (>= 3.2.0), writexl
+Suggests: circlize, ggplot2, openxlsx, posterior, quantreg, rmarkdown, testthat (>= 3.2.0), writexl
+VignetteBuilder: knitr
 LinkingTo: Rcpp, RcppArmadillo, RcppProgress, RcppParallel, stochvol,
         GIGrvg
 LazyData: true
