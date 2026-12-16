@@ -1,4 +1,7 @@
 QBGVAR 0.0.0.9000 (development)
+- New qsimulate(): simulates the global quantile system with random quantile levels (coefficients interpolated over the estimated grid, Chavleishvili-Manganelli), with a baseline and scenarios that fix the quantile level of one equation or add an impulse to it; common random numbers, parallel over draws, results independent of the number of threads.
+- New distributional_response(): effect of a scenario on each quantile (and the mean) of the predictive distribution, by response and horizon.
+- New qq_surface(): quantile-on-quantile surface (quantile level of the shocked equation x quantile of the response) per horizon.
 - New qbgvar_global(): stacks the country quantile models into one global system per quantile (reduced form of the recursive country models, same link matrices as bgvar()).
 - irf() and gfevd() methods for qbgvar objects return the mean model and every quantile together, with long-format data frames; new connectedness() for Diebold-Yilmaz spillover tables (pairwise, TO, FROM, NET, total) by variable or country.
 - The irf() and gfevd() generics gain '...'.

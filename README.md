@@ -10,8 +10,9 @@ Investment-at-Risk analysis. It is under active development (phase 3 of the plan
 |---|---|---|
 | 1 | Fork of BGVAR 2.7.0, bug fixes, faster global stacking, non-regression tests, CI | done |
 | 2 | Bayesian quantile sampler (ALD, Horseshoe prior), parallel by country and quantile, R-hat/ESS stopping | done |
-| 3a | Global system per quantile, fixed-quantile GIRF, quantile GFEVD and Diebold-Yilmaz connectedness | in review |
-| 3b | Distributional responses by simulation, quantile-on-quantile surfaces, dynamic connectedness | planned |
+| 3a | Global system per quantile, fixed-quantile GIRF, quantile GFEVD and Diebold-Yilmaz connectedness | done |
+| 3b | Distributional responses by simulation, quantile-on-quantile surfaces | in review |
+| 3c | Dynamic connectedness (TO/FROM/NET over time) | planned |
 | 4 | Conformal calibration, quantile tests, ggplot2 graphics, Excel export | planned |
 | 5 | Vignette, R Journal article, CRAN | planned |
 
@@ -35,7 +36,23 @@ head(as.data.frame(responses))                        # long format: model, tau,
 fevd <- gfevd(model, n.ahead = 12)                    # normalized GFEVD per model
 spill <- connectedness(fevd, by = "country")          # Diebold-Yilmaz tables per quantile
 spill$tables$q0.05                                    # pairwise, FROM, TO, NET; attr "total"
+
+# Distributional scenario: the US short rate at its 90% conditional quantile on impact, and its effect on
+# every quantile of EA output growth over 8 quarters (Growth-at-Risk response)
+sim <- qsimulate(model, shock = "US.stir", theta = 0.9, n.ahead = 8, draws = 500, paths = 50)
+dr  <- distributional_response(sim, probs = c(0.05, 0.5, 0.95))
+qq  <- qq_surface(model, shock = "US.stir", response = "EA.y",       # quantile-on-quantile
+                  theta = c(0.1, 0.5, 0.9), tau = c(0.05, 0.5, 0.95), horizon = 4)
 ```
+
+The fixed-quantile responses (`irf()`) hold every equation at the same quantile level. The
+distributional responses (`qsimulate()`) let each equation draw its own quantile level at every horizon,
+so they describe how a scenario moves the whole predictive distribution, as in Chavleishvili and
+Manganelli (2024), but for the global system with contemporaneous star variables. Baseline and
+scenarios share the same random numbers, so their difference isolates the scenario. On `eerData`
+(43 countries, 230 variables, 5 quantile levels, 4 cores) 10,000 paths of 9 quarters for a baseline and
+3 scenarios take about 45 seconds, and a 5 x 5 quantile-on-quantile surface about 30 seconds
+(`dev/benchmark_simulation.R`).
 
 `qbgvar()` estimates the mean model with `bgvar()` and, with the same data, weights and lags, a
 Bayesian quantile regression (asymmetric Laplace working likelihood, Kozumi-Kobayashi Gibbs sampler,
