@@ -1,0 +1,297 @@
+---
+title: "QBGVAR: Quantile Bayesian Global Vector Autoregressions in R"
+abstract: >
+  Global vector autoregressions (GVARs) are the standard tool for modelling many interlinked economies,
+  but existing software estimates them only at the conditional mean. Policy questions such as
+  Growth-at-Risk, Inflation-at-Risk or the spillover of a tightening to the left tail of foreign output
+  are about the tails of the predictive distribution. The \pkg{QBGVAR} package estimates a Bayesian GVAR
+  at the mean and at a grid of conditional quantiles with the same data, weights and lag structure, stacks
+  each quantile into a complete global system, and provides impulse responses, variance decompositions,
+  Diebold-Yilmaz connectedness, distributional scenario analysis, Growth-at-Risk densities, out-of-sample
+  backtests and conformal calibration for every quantile next to the mean. It extends \CRANpkg{BGVAR},
+  whose mean model it reproduces exactly, and is written so that a full multicountry analysis runs in
+  minutes on a laptop. This paper describes the design of the package and illustrates a complete workflow.
+draft: true
+author:
+  - name: Robert McLean
+    affiliation: TODO affiliation
+    address:
+    - TODO address
+    email: TODO
+type: package
+output:
+  rjtools::rjournal_article:
+    self_contained: yes
+    toc: no
+bibliography: qbgvar.bib
+---
+
+<!-- Draft. The theory (model, priors, generalized Bayes calibration, identification of the scenarios)
+     is in the methodological companion paper @mclean_preprint; this article describes the software
+     and does not repeat that text. Numbers marked TODO are to be refreshed with the final version. -->
+
+# Introduction
+
+Since @adrian2019 showed that financial conditions move the lower quantiles of future GDP growth much
+more than its median, quantile regression has become a standard tool for macroeconomic risk. Most
+applications are single-equation and single-country. Questions about the international transmission of
+risk need a multicountry system: how does a US tightening shift the left tail of euro area growth, and
+does the network of spillovers look different in bad times than on average?
+
+Global vector autoregressions [@pesaran2004; @dees2007] answer the mean version of these questions.
+Each country is modelled by a small VAR augmented with weakly exogenous foreign ("star") variables
+built from trade or financial weights, and the country models are stacked into one global system. In
+R, \CRANpkg{BGVAR} [@boeck2022] estimates Bayesian GVARs with a choice of shrinkage priors and
+stochastic volatility, and provides impulse responses, variance decompositions, historical
+decompositions and forecasts. It works at the conditional mean only.
+
+\pkg{QBGVAR} adds the quantile dimension. For each quantile level $\tau$ in a grid it estimates every
+equation of every country model by Bayesian quantile regression, using the same data, weights and lags as
+the mean model, and stacks the country models into a global system for that quantile. All structural
+and risk tools then return the mean model and every quantile together, so that differences between the
+average and the tails are visible in every table and figure. The model, the priors and the inference are
+set out in @mclean_preprint; here we describe the software.
+
+The package makes four design choices.
+
+1.  **One call, one object.** `qbgvar()` takes the arguments of `bgvar()` and returns the mean model
+    (a `bgvar` object, identical to the one \CRANpkg{BGVAR} would return with the same seed) together
+    with the quantile models. Methods for `irf()`, `gfevd()`, `coef()` and `print()` dispatch on the
+    result.
+2.  **Comparisons built in.** Every output carries a `model` column (`mean`, `q0.10`, ...), so plots
+    and tables compare the mean with the quantiles by default.
+3.  **Speed without approximation.** Countries, quantiles and chains are independent Markov chains and
+    run in parallel with reproducible random number streams. The heavy linear algebra (quantile
+    samplers, global stacking, simulation, variance decompositions) is in C++ through
+    \CRANpkg{RcppArmadillo} [@eddelbuettel2014].
+4.  **Evaluation in the package.** Tail forecasts are only useful if they are calibrated, so
+    out-of-sample backtests, conformal calibration and density tests are part of the package rather
+    than left to the user.
+
+Table \@ref(tab:functions) lists the main functions.
+
+```{r functions, echo = FALSE}
+tab <- data.frame(
+  Step = c("Estimation", "", "Global system", "Structural analysis", "", "", "Scenarios", "",
+           "Risk densities", "", "Evaluation", "", "Dynamics", "Output"),
+  Function = c("qbgvar()", "coef(), $diagnostics", "qbgvar_global()", "irf()", "gfevd()",
+               "connectedness()", "qsimulate(), distributional_response()", "qq_surface()",
+               "qforecast(), density_fit()", "pit_test()", "qbgvar_oos(), evaluate_oos()",
+               "quantile_backtest(), qs_compare(), conformal_quantiles()",
+               "connectedness_dynamic(), net_pairwise()", "plot methods, export_excel()"),
+  Purpose = c("Mean BGVAR and quantile country models", "Posterior summaries, R-hat and ESS",
+              "Stack the country models per quantile", "Generalized impulse responses, mean and quantiles",
+              "Generalized forecast error variance decomposition", "Diebold-Yilmaz tables by variable or country",
+              "Simulation with random quantile levels; effect on each quantile", "Quantile-on-quantile surface",
+              "Predictive quantiles from every origin; skewed t fit, GaR, ES", "Rossi-Sekhposyan uniformity tests",
+              "Recursive out-of-sample forecasts and backtests", "Backtests, score comparison, split and adaptive conformal",
+              "Time-varying connectedness (SV or rolling windows)", "ggplot2 figures, one-workbook Excel export"))
+knitr::kable(tab, caption = "Main functions of QBGVAR.", booktabs = TRUE)
+```
+
+# Models in brief
+
+This section only fixes notation; details are in @mclean_preprint.
+
+For country $i$ with $k_i$ domestic variables $x_{it}$ and foreign variables
+$x^*_{it} = \sum_j w_{ij} x_{jt}$, equation $m$ at quantile level $\tau$ is
+$$
+Q_\tau(x_{im,t} \mid \mathcal{F}_{t}) = a_{im}(\tau) + \sum_{p=1}^{P} \phi_{imp}(\tau)' x_{i,t-p}
+ + \sum_{q=0}^{Q} \lambda_{imq}(\tau)' x^*_{i,t-q} + \sum_{l<m} \gamma_{iml}(\tau)\, x_{il,t},
+$$
+a recursive structure as in @chavleishvili2024. The last term lets the contemporaneous domestic
+variables ordered before $m$ enter equation $m$; it is what makes the quantile system identified and the
+simulation of the whole distribution possible. Two kinds of inference are available:
+
+* `inference = "ald"` (default): the asymmetric Laplace working likelihood with the Gibbs sampler of
+  @kozumi2011 and a Horseshoe [@makalic2016] or Gaussian prior.
+* `inference = "gb"`: a generalized Bayes posterior $\exp\{-\eta \sum_t \rho_\tau(\cdot)\}\,\pi(\beta)$
+  with the learning rate $\eta$ calibrated for each equation so that posterior variances match a
+  heteroskedasticity- and autocorrelation-robust sandwich, in the spirit of @hardy_korobilis. The
+  asymmetric Laplace posterior gives credible intervals that are too narrow [@yang2016]; the
+  generalized Bayes option corrects this at almost no extra cost.
+
+Stacking the country models with the link matrices gives, for each $\tau$, a global system
+$G_0(\tau) x_t = a(\tau) + \sum_p G_p(\tau) x_{t-p} + u_t(\tau)$, from which `irf()` computes
+generalized impulse responses [@koop1996; @pesaran1998] holding every equation at level $\tau$, and
+`gfevd()` the generalized variance decompositions behind the connectedness measures of
+@diebold2012 and @diebold2014.
+
+Fixed-quantile responses do not describe how a shock moves the whole predictive distribution. For that,
+`qsimulate()` draws a quantile level for every equation and period, interpolates the coefficients over
+the estimated grid (with exponential tails beyond it) and solves the contemporaneous system, so that
+simulated paths come from the full conditional distribution implied by the quantile models.
+
+# Design and implementation
+
+## Data, priors and the mean model
+
+`qbgvar()` passes `Data`, `W`, `plag`, `Ex`, `trend` and `expert` to `bgvar()` and keeps the global data
+matrix and weight matrices that `bgvar()` builds, so both parts of the model use exactly the same
+regressors. Any option of the mean model, such as the prior or stochastic volatility, goes through
+`mean.args`. A non-regression script (`dev/compare_with_BGVAR.R`) checks that the mean model reproduces
+\CRANpkg{BGVAR} 2.7.0 to $10^{-10}$ for several priors, lag orders and trend specifications.
+
+## Parallel and reproducible sampling
+
+Every (country, quantile, chain) triple is an independent task. `qbgvar()` creates one L'Ecuyer-CMRG
+stream per task from `seed` [@lecuyer2002] and runs the tasks with \pkg{parallel}, so results are
+identical whatever the number of cores. With `draws = "auto"` each task extends its chains in batches
+until the rank-normalized split $\widehat{R}$ [@vehtari2021] of every coefficient is below 1.01 and the
+bulk effective sample size above 400, so easy equations stop early and only difficult ones run long.
+Convergence diagnostics are returned per country, quantile and equation.
+
+## Compiled code
+
+The quantile samplers, the stacking of the global system, the simulation of the quantile system and the
+variance decompositions are written in C++. The simulation solves the contemporaneous system at every
+step by Gauss-Seidel sweeps, which exploits the sparsity of the stacked $G_0(\tau)$ and is about seven
+times faster than a dense LU solve on the 43-country `eerData` set with identical results (to $10^{-9}$).
+Common random numbers are used for the baseline and every scenario, so scenario effects are not
+contaminated by simulation noise.
+
+## Output conventions
+
+Results come back as lists with a long-format data frame (`as.data.frame()`), with columns `model`,
+`tau`, `response`, `horizon` and summary statistics, ready for \CRANpkg{ggplot2}. The plot methods
+compare the mean with the quantiles by default and draw credible bands around the posterior median.
+`export_excel()` writes any combination of results to one workbook; variance decompositions are also
+written aggregated by country, horizon and origin of the shock, the layout used in policy reports.
+
+# Illustration
+
+We use the `testdata` set shipped with the package (euro area, United States and United Kingdom,
+quarterly 1995-2013) transformed to annual output growth, annualized inflation and interest rates. The
+complete code is in the package vignette; we show the main calls.
+
+```{r estimate, eval = FALSE, echo = TRUE}
+library(QBGVAR)
+data(testdata)
+growth <- lapply(testdata, function(x){   # annual growth rates and rates in percent
+  x <- unclass(x); now <- 5:nrow(x); ago <- 1:(nrow(x) - 4)
+  d <- cbind(y = 100 * (x[now, "y"] - x[ago, "y"]), Dp = 400 * x[now, "Dp"],
+             stir = 100 * x[now, "stir"], ltir = 100 * x[now, "ltir"])
+  if("poil" %in% colnames(x)) d <- cbind(d, poil = 100 * (x[now, "poil"] - x[ago, "poil"]))
+  ts(d, start = c(1996, 1), frequency = 4)
+})
+model <- qbgvar(Data = growth, W = W.test, plag = 1, tau = c(0.10, 0.25, 0.50, 0.75, 0.90),
+                draws = "auto", burnin = 2000, chains = 2, cores = 4,
+                mean.args = list(prior = "NG", SV = TRUE, draws = 3000, burnin = 3000))
+model <- qbgvar_global(model, draws = 1000)
+```
+
+All 65 country-quantile-equation models reach $\widehat{R} \le 1.01$ (maximum 1.010) and an effective
+sample size of at least 400.
+
+## Impulse responses and spillovers
+
+```{r irf, eval = FALSE, echo = TRUE}
+shock <- get_shockinfo("girf"); shock$shock <- "US.stir"
+resp <- irf(model, n.ahead = 12, shockinfo = shock)
+plot(resp, responses = c("EA.y", "US.y", "UK.y"))
+fe <- gfevd(model, n.ahead = 12)
+spill <- connectedness(fe, by = "country")
+```
+
+```{r fig-irf, echo = FALSE, out.width = "100%", fig.cap = "Response of output growth to a rise in the US short-term rate: mean model and five quantile levels, posterior medians with 68\\% bands."}
+knitr::include_graphics("figures/irf-plot-1.png")
+```
+
+Figure \@ref(fig:fig-irf) shows the fixed-quantile responses. The mean model implies a gradual fall in
+US growth; at the upper quantiles the initial response is positive and larger, a pattern the
+mean hides. The variance decompositions tell a similar story about interdependence: total
+connectedness between the three economies is 26% in the mean model but between 36% and 45% in the
+quantile models, with the highest value at the 10% quantile.
+
+## Distributional scenarios
+
+```{r sim, eval = FALSE, echo = TRUE}
+sim <- qsimulate(model, shock = "US.stir", theta = 0.95, periods = 0:3, n.ahead = 8,
+                 draws = 500, paths = 50)
+distributional_response(sim, probs = c(0.05, 0.50, 0.95))
+```
+
+Holding the US short rate at its 95% conditional quantile for four quarters lowers the 5% quantile of US
+growth after eight quarters by 0.46 percentage points and the median by 0.19, while the 95% quantile
+barely moves (Figure \@ref(fig:fig-sim)). A tightening scenario thus mainly adds downside risk, which a
+mean impulse response cannot show.
+
+```{r fig-sim, echo = FALSE, out.width = "80%", fig.cap = "Predictive distribution of US output growth: baseline and tightening scenario (US short rate at its 95\\% quantile for four quarters)."}
+knitr::include_graphics("figures/sim-plot-1.png")
+```
+
+## Growth-at-Risk densities
+
+`qforecast()` simulates the predictive quantiles of selected variables from every date in the sample
+using the whole global system, so foreign conditions enter through the star variables and the
+contemporaneous links. `density_fit()` then fits the skewed $t$ distribution of @azzalini2003 to each
+date, as @adrian2019 do, and returns Growth-at-Risk, expected shortfall, expected longrise, relative
+entropy and probability integral transforms; `pit_test()` applies the tests of @rossi2019.
+
+```{r dens, eval = FALSE, echo = TRUE}
+fc <- qforecast(model, variables = "US.y", horizons = 4, draws = 200, paths = 50)
+dens <- density_fit(fc)
+plot_density3d(dens)
+```
+
+```{r fig-dens, echo = FALSE, out.width = "90%", fig.cap = "One-year-ahead predictive densities of US output growth, 1996-2013."}
+knitr::include_graphics("figures/density-3d-1.png")
+```
+
+## Out-of-sample evaluation and conformal calibration
+
+`qbgvar_oos()` re-estimates the quantile models on expanding windows (in parallel over origins, countries
+and quantiles) and forecasts from each origin with the information available then. `evaluate_oos()`
+reports the unconditional coverage test of @kupiec1995, the independence and conditional coverage tests
+of @christoffersen1998, the dynamic quantile test of @engle2004, the quantile Mincer-Zarnowitz test of
+@gaglianone2011 and the quantile score, for the raw quantiles and after split or adaptive conformal
+calibration [@gibbs2021].
+
+```{r oos, eval = FALSE, echo = TRUE}
+oos <- qbgvar_oos(model, variables = "US.y", horizons = 1, start = 40, refit.every = 4)
+evaluate_oos(oos, tau = c(0.10, 0.90), calibration = c("none", "split", "aci"))
+```
+
+In the illustration, with 32 out-of-sample origins, the raw 10% quantile is exceeded 15.6% of the time;
+both calibrations bring the hit rate to 9.4%, and the dynamic quantile test p-value rises from 0.07 to
+0.76.
+
+# Performance
+
+TODO: fill in from `dev/benchmark_*.R` on the final machine. Measurements so far (4 cores):
+
+* Global stacking of the mean model on `eerData` (43 countries, 230 variables): TODO s in \pkg{QBGVAR}
+  against TODO s in \CRANpkg{BGVAR} 2.7.0, identical results.
+* Quantile models on `eerData`, three quantile levels, `draws = "auto"`: TODO minutes.
+* Distributional simulation on `eerData` with five quantile levels: 10,000 paths of nine quarters for a
+  baseline and three scenarios in 43 s; a 5 x 5 quantile-on-quantile surface in 32 s.
+
+# Validation
+
+The package has about 1,660 unit tests (\CRANpkg{testthat}). They check, among other things, that the
+stacked global system reproduces every country model exactly, that the compiled GIRF and GFEVD equal
+those of \CRANpkg{BGVAR}, that the simulation and the predictive quantiles reduce to the linear global
+system when the coefficients do not vary across quantiles, that simulation results do not depend on the
+number of threads, and that the skewed $t$ functions are normalized and invert each other. A Monte Carlo study of the credible intervals (Table
+\@ref(tab:mc)) shows why the generalized Bayes option is offered.
+
+```{r mc, echo = FALSE}
+mc <- data.frame(Errors = c("AR(0.5), t(4)", "AR(0.5), t(4)", "AR(0.5), t(4)", "i.i.d. t(4)"),
+                 tau = c(0.1, 0.5, 0.9, 0.1),
+                 ALD = c(0.57, 0.74, 0.66, 0.71), GB = c(0.86, 0.97, 0.90, 0.89))
+knitr::kable(mc, caption = "Coverage of nominal 90\\% credible intervals for a slope coefficient, n = 120, 400 replications.",
+             booktabs = TRUE)
+```
+
+# Summary
+
+\pkg{QBGVAR} brings quantile methods to global VARs in R. It keeps the data handling and the mean model
+of \CRANpkg{BGVAR} and adds quantile country models, a global system per quantile, structural analysis
+and distributional scenarios across quantiles, Growth-at-Risk densities, and the backtests and
+conformal calibration needed to trust tail forecasts. Future work includes time-varying parameters in
+the quantile models and mixed-frequency data.
+
+# Acknowledgements
+
+\pkg{QBGVAR} is derived from \CRANpkg{BGVAR} by Maximilian Boeck, Martin Feldkircher and Florian Huber,
+with contributions by Darjus Hosszejni. TODO: further acknowledgements.
