@@ -328,8 +328,11 @@ pit_test <- function(x, horizon = 1, variable = NULL, boot = 999, seed = 1L){
 
 #' @name plot_density3d
 #' @title Three-dimensional plot of predictive densities over time
-#' @description The fitted skewed t densities of one variable and horizon over all origins, as in the
-#' three-dimensional figure of Adrian, Boyarchenko and Giannone (2019).
+#' @description The fitted skewed t densities of one variable and horizon over all origins, drawn like
+#' Figure 1 of Adrian, Boyarchenko and Giannone (2019): a mesh with one thin line per origin and per point
+#' of the value axis, coloured by height on a blue-green-yellow scale, an oblique view from above with the
+#' first origin at the back, density contours projected on a plane below the surface and a light grey
+#' grid on the back walls.
 #' @param x A \code{qbgvar.density} object.
 #' @param variable,horizon Variable and horizon to plot.
 #' @param ngrid Number of points on the value axis.
@@ -337,25 +340,106 @@ pit_test <- function(x, horizon = 1, variable = NULL, boot = 999, seed = 1L){
 #' (\code{FALSE}), or decide automatically (\code{NULL}): when the medians move much more than the
 #' densities are wide, as for data in levels, a common axis would show only spikes. Adrian et al. (2019)
 #' plot growth rates, for which the common axis is the natural choice.
-#' @param theta,phi Viewing angles passed to \code{persp}.
-#' @param ... Further arguments to \code{graphics::persp}.
-#' @return Invisibly, the list with the date index, the value grid and the density matrix.
+#' @param xlim Range of the value axis. Default: from the lowest expected shortfall to the highest
+#' long-rise quantile, with a margin.
+#' @param theta,phi Viewing angles (as in \code{persp}): azimuth and colatitude in degrees.
+#' @param colors Colour scale for the heights, from low to high. Default: a blue-green-yellow scale close to
+#' MATLAB's default.
+#' @param contours Draw the density contours on the plane below the surface.
+#' @param date.ticks Number of date labels.
+#' @param xlab,zlab Axis labels (\code{zlab} is not drawn by default, as in the original figure).
+#' @param ... Further graphical parameters passed to \code{graphics::par}.
+#' @return Invisibly, the list with the date index, the value grid, the density matrix, whether the
+#' axis is relative to the median and the
+#' projection matrix (for adding elements with \code{grDevices::trans3d}).
+#' @references Adrian, T., Boyarchenko, N. and D. Giannone (2019) Vulnerable growth. \emph{American
+#' Economic Review}, 109(4), 1263-1289.
 #' @export
-plot_density3d <- function(x, variable = NULL, horizon = NULL, ngrid = 120, relative = NULL, theta = -35, phi = 25, ...){
+plot_density3d <- function(x, variable = NULL, horizon = NULL, ngrid = 160, relative = NULL, xlim = NULL,
+                           theta = -18, phi = 32, colors = NULL, contours = TRUE,
+                           date.ticks = 9, xlab = NULL, zlab = NULL, ...){
   f <- .qb_density_rows(x, variable, horizon)
+  if(nrow(f) < 2) stop("The three-dimensional plot needs at least two origins; use plot_density_date().")
   width <- stats::median(f$LR - f$ES)
   if(is.null(relative)) relative <- diff(range(f$median)) > 10 * width
   shift <- if(relative) f$median else rep(0, nrow(f))
-  lo <- min(f$ES - shift) - width / 2; hi <- max(f$LR - shift) + width / 2
-  yg <- seq(lo, hi, length.out = ngrid)
-  z <- t(vapply(seq_len(nrow(f)), function(r) as.numeric(dskewt_cpp(yg + shift[r], f$location[r], f$scale[r], f$shape[r], f$df[r])),
-                numeric(ngrid)))
-  tt <- .qb_date_num(f$origin); if(inherits(tt, "Date")) tt <- as.numeric(tt)
-  graphics::persp(tt, yg, z, theta = theta, phi = phi, col = "#9ECAE1", border = NA, shade = 0.5,
-                  xlab = "Origin", ylab = if(relative) paste(f$variable[1], "minus median") else f$variable[1],
-                  zlab = "Density", ticktype = "detailed", ...)
-  invisible(list(time = tt, grid = yg, density = z, relative = relative))
+  if(is.null(xlim)) xlim <- c(min(f$ES - shift) - width / 2, max(f$LR - shift) + width / 2)
+  yg <- seq(xlim[1], xlim[2], length.out = ngrid)
+  z <- t(vapply(seq_len(nrow(f)), function(r) as.numeric(dskewt_cpp(yg + shift[r], f$location[r], f$scale[r],
+                                                                    f$shape[r], f$df[r])), numeric(ngrid)))
+  tt <- .qb_date_num(f$origin); dates <- tt; if(inherits(tt, "Date")) tt <- as.numeric(tt)
+  if(is.null(colors)) colors <- c("#352A87", "#0363E1", "#1485D4", "#06A7C6", "#38B99E", "#92BF73",
+                                  "#D9BA56", "#FCCE2E", "#F9FB0E")
+  if(is.null(xlab)) xlab <- if(relative) paste(f$variable[1], "minus median") else ""
+  pal <- grDevices::colorRampPalette(colors)(256)
+  # geometry: value on x, time on y with the first origin at the back, density on z; the contour plane
+  # sits below zero so the contours stay visible under the surface
+  nt <- length(tt)
+  yy <- -tt                                    # decreasing in time: early origins are further away
+  o <- order(yy); yy <- yy[o]; zm <- t(z)[, o, drop = FALSE]     # ngrid x nt, both axes increasing
+  zmax <- max(zm); z0 <- -0.3 * zmax
+  op <- graphics::par(mar = c(1.5, 1, 0.5, 1), ...); on.exit(graphics::par(op))
+  pm <- graphics::persp(yg, yy, matrix(z0, ngrid, nt), zlim = c(z0, zmax * 1.02), theta = theta, phi = phi,
+                        border = NA, col = NA, box = FALSE, expand = 0.55, r = 4, d = 2)
+  tr <- function(a, b, c) grDevices::trans3d(a, b, c, pm)
+  seg3 <- function(a1, b1, c1, a2, b2, c2, ...){
+    p1 <- tr(a1, b1, c1); p2 <- tr(a2, b2, c2); graphics::segments(p1$x, p1$y, p2$x, p2$y, ...)
+  }
+  grey <- "#D9D9D9"
+  zt <- pretty(c(0, zmax)); zt <- zt[zt <= zmax * 1.02]
+  xt <- pretty(xlim); xt <- xt[xt >= xlim[1] & xt <= xlim[2]]
+  ylo <- min(yy); yhi <- max(yy)
+  # back wall (first origin) and right wall: grid lines; floor of the contour plane: value grid
+  seg3(xt, yhi, 0, xt, yhi, zmax, col = grey, lwd = 0.6)
+  seg3(xlim[1], yhi, zt, xlim[2], yhi, zt, col = grey, lwd = 0.6)
+  seg3(xlim[2], ylo, zt, xlim[2], yhi, zt, col = grey, lwd = 0.6)
+  # date ticks
+  dt <- if(inherits(dates, "Date")) pretty(dates, n = date.ticks) else pretty(tt, n = date.ticks)
+  dtn <- as.numeric(dt); keep <- -dtn >= ylo & -dtn <= yhi; dt <- dt[keep]; dtn <- dtn[keep]
+  seg3(xlim[2], -dtn, 0, xlim[2], -dtn, zmax, col = grey, lwd = 0.6)
+  # contour lines on the lower plane, coloured by level
+  if(contours){
+    lev <- pretty(c(0, zmax), 10); lev <- lev[lev > 0 & lev < zmax]
+    cl <- grDevices::contourLines(yg, yy, zm, levels = lev)
+    for(l in cl){
+      p <- tr(l$x, l$y, rep(z0, length(l$x)))
+      graphics::lines(p$x, p$y, col = pal[1 + floor(255 * l$level / zmax)], lwd = 0.7)
+    }
+  }
+  # the mesh: quadrilateral facets with white faces and edges coloured by height, painted from back to
+  # front (as MATLAB's mesh)
+  ix <- seq_len(ngrid - 1); iy <- seq_len(nt - 1)
+  g <- expand.grid(i = ix, j = iy)
+  cx <- cbind(yg[g$i], yg[g$i + 1], yg[g$i + 1], yg[g$i])
+  cy <- cbind(yy[g$j], yy[g$j], yy[g$j + 1], yy[g$j + 1])
+  cz <- cbind(zm[cbind(g$i, g$j)], zm[cbind(g$i + 1, g$j)], zm[cbind(g$i + 1, g$j + 1)], zm[cbind(g$i, g$j + 1)])
+  v <- cbind(rowMeans(cx), rowMeans(cy), rowMeans(cz), 1) %*% pm
+  depth <- v[, 4]                                   # larger = closer to the viewer
+  ord <- order(depth)
+  P <- tr(as.vector(t(cbind(cx, NA)[ord, ])), as.vector(t(cbind(cy, NA)[ord, ])), as.vector(t(cbind(cz, NA)[ord, ])))
+  h <- pmax(cz[ord, 1], cz[ord, 2], cz[ord, 3], cz[ord, 4])
+  ecol <- pal[1 + floor(255 * pmin(h / zmax, 1))]
+  fill <- grDevices::rgb(t(0.80 * 255 + 0.20 * grDevices::col2rgb(ecol)), maxColorValue = 255)
+  graphics::polygon(P$x, P$y, col = fill, border = ecol, lwd = 0.35)
+  # axes: density on the back left edge, dates on the left edge, values on the front edge
+  tick <- function(p1, p2, lab, pos, ...){
+    graphics::segments(p1$x, p1$y, p2$x, p2$y, col = "black", lwd = 0.8)
+    graphics::text(p2$x, p2$y, lab, pos = pos, cex = 0.8, xpd = NA, ...)
+  }
+  dx <- 0.03 * diff(xlim); dyy <- 0.03 * (yhi - ylo)
+  seg3(xlim[1], yhi, 0, xlim[1], yhi, max(zt), lwd = 0.8)
+  zl <- format(zt); zl[zt == 0] <- ""          # the zero sits where the first date label goes
+  tick(tr(xlim[1], yhi, zt), tr(xlim[1] - dx, yhi, zt), zl, 2)
+  seg3(xlim[1], ylo, 0, xlim[1], yhi, 0, lwd = 0.8)
+  dlab <- if(inherits(dates, "Date")) format(dt, "%Y") else format(dt)
+  tick(tr(xlim[1], -dtn, 0), tr(xlim[1] - dx, -dtn, 0), dlab, 2)
+  seg3(xlim[1], ylo, z0, xlim[2], ylo, z0, lwd = 0.8)
+  tick(tr(xt, ylo, z0), tr(xt, ylo - dyy, z0), format(xt), 1)
+  if(nzchar(xlab)){ p <- tr(mean(xlim), ylo - 4 * dyy, z0); graphics::text(p$x, p$y, xlab, cex = 0.85, xpd = NA) }
+  if(!is.null(zlab)){ p <- tr(xlim[1] - 4 * dx, yhi, zmax / 2); graphics::text(p$x, p$y, zlab, srt = 90, cex = 0.85, xpd = NA) }
+  invisible(list(time = tt, grid = yg, density = z, relative = relative, pmat = pm))
 }
+
 
 #' @name plot_density_date
 #' @title Predictive density at one date

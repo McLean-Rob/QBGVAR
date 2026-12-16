@@ -89,5 +89,6 @@ test_that("density plots", {
   expect_s3_class(plot_density_date(d, "2002"), "ggplot")
   pdf(NULL); r <- plot_density3d(d); grDevices::dev.off()
   expect_false(r$relative)
-  expect_equal(dim(r$density), c(4, 120))
+  expect_equal(dim(r$density), c(4, 160))
+  expect_equal(dim(r$pmat), c(4, 4))
 })
