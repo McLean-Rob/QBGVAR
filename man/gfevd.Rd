@@ -5,7 +5,7 @@
 \alias{gfevd.bgvar}
 \title{Generalized Forecast Error Variance Decomposition}
 \usage{
-gfevd(x, n.ahead=24, running=TRUE, applyfun=NULL, cores=NULL, verbose=TRUE)
+gfevd(x, n.ahead=24, running=TRUE, applyfun=NULL, cores=NULL, verbose=TRUE, ...)
 }
 \arguments{
 \item{x}{an object of class \code{bgvar}.}
@@ -19,6 +19,8 @@ gfevd(x, n.ahead=24, running=TRUE, applyfun=NULL, cores=NULL, verbose=TRUE)
 \item{cores}{Specifies the number of cores which should be used. Default is set to \code{NULL} and \code{applyfun} is used.}
 
 \item{verbose}{If set to \code{FALSE} it suppresses printing messages to the console.}
+
+\item{...}{Additional arguments passed to methods (e.g. \code{tau} for \code{qbgvar} objects).}
 }
 \value{
 Returns a list with two elements \describe{

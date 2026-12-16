@@ -27,6 +27,18 @@ do_rgig1 <- function(lambda, chi, psi) {
     .Call(`_QBGVAR_do_rgig1`, lambda, chi, psi)
 }
 
+#' @name gfevd_running
+#' @noRd
+gfevd_running <- function(A_large, S_large, Ginv_large, plag, n_ahead, ncores = 1L) {
+    .Call(`_QBGVAR_gfevd_running`, A_large, S_large, Ginv_large, plag, n_ahead, ncores)
+}
+
+#' @name girf_draws
+#' @noRd
+girf_draws <- function(A_large, S_large, Ginv_large, plag, nhor, shocks, scale, ncores = 1L) {
+    .Call(`_QBGVAR_girf_draws`, A_large, S_large, Ginv_large, plag, nhor, shocks, scale, ncores)
+}
+
 #' @name gvar_stacking
 #' @noRd
 gvar_stacking <- function(xglobal, plag, globalpost, draws, thin, trend, eigen, verbose, ncores = 1L) {
@@ -49,5 +61,11 @@ dmvnrm_arma_fast <- function(x, mean, sigma, logd = FALSE) {
 #' @noRd
 compute_irf <- function(A_large, S_large, Ginv_large, type, nhor, thindraws, shocklist_in, save_rot, verbose) {
     .Call(`_QBGVAR_compute_irf`, A_large, S_large, Ginv_large, type, nhor, thindraws, shocklist_in, save_rot, verbose)
+}
+
+#' @name qb_reduced_form
+#' @noRd
+qb_reduced_form <- function(Y, X, B, L) {
+    .Call(`_QBGVAR_qb_reduced_form`, Y, X, B, L)
 }
 
