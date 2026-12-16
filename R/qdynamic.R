@@ -122,7 +122,8 @@ connectedness_dynamic <- function(x, method = c("sv", "rolling"), horizon = 12, 
     off <- (w - 1) * nrow(tasks)
     res <- applyfun(seq_len(nrow(tasks)), function(i){
       try(.qb_fit_task(designs[[tasks$country[i]]], tau[tasks$tau[i]], 1L, streams[off + i], draws, FALSE,
-                       burnin, 1L, x$args$prior, ctrl), silent = TRUE)
+                       burnin, 1L, x$args$prior, ctrl,
+                       if(is.null(x$args$inference)) "ald" else x$args$inference), silent = TRUE)
     })
     .qb_stop_on_errors(res, tasks, cN, tau)
     quant <- lapply(seq_along(cN), function(cc){

@@ -25,7 +25,22 @@
 #'
 #' The asymmetric Laplace likelihood is a working likelihood: posterior means are well behaved, but
 #' posterior credible intervals of the coefficients can be too narrow (see, e.g., Yang, Wang and He,
-#' 2016). Predictive quantiles should be checked out of sample (see the conformal tools, planned).
+#' 2016). Predictive quantiles should be checked out of sample (see \code{\link{qbgvar_oos}}).
+#'
+#' With \code{inference = "gb"} the working likelihood is replaced by the generalized Bayes posterior of
+#' Hardy and Korobilis (2026), \eqn{\pi(\beta) \propto \exp\{-\eta \sum_t \rho_\tau(y_t - x_t'\beta)\}
+#' N(\beta \mid m, V)}, with no latent variables. The learning rate \eqn{\eta} is chosen for each
+#' country, equation and quantile so that the Laplace approximation of the posterior variances matches,
+#' coordinate by coordinate and in logs (minimizing \eqn{\sum_j \log(d_j/t_j)^2}, which treats too wide and
+#' too narrow bands alike and stays stable with collinear regressors), the sandwich variance \eqn{(J + P/n)^{-1} I (J + P/n)^{-1}}, where \eqn{J} is
+#' a Gaussian-kernel version of the Powell (1991) estimate (Hall-Sheather bandwidth) of the curvature of the check loss, \eqn{I} a
+#' Newey-West estimate of the covariance of the scores (lags \code{hac.lags}, default
+#' \eqn{\lfloor 4 (n/100)^{2/9} \rfloor}) and \eqn{P} the prior precision. The HAC estimate keeps the
+#' bands valid when the quantile errors are serially dependent, as in misspecified dynamic models. As
+#' \eqn{\exp\{-\eta \rho_\tau(u)\}} is the asymmetric Laplace kernel with scale \eqn{1/\eta}, the posterior
+#' is sampled with the same Gibbs sampler as \code{inference = "ald"} with the scale fixed at
+#' \eqn{1/\eta}. Only the Gaussian prior is available; the calibrated \eqn{\eta} of each equation (on
+#' the standardized data) is stored in \code{$quantile[[country]][[tau]]$eta}.
 #' @param Data,W,plag,Ex,trend,expert Passed to \code{\link{bgvar}}; see there.
 #' @param tau Numeric vector of quantile levels in (0, 1). Default: 0.05, 0.10, ..., 0.95.
 #' @param prior Prior on the quantile regression coefficients: \code{"HS"} (Horseshoe, default) or \code{"normal"}.
@@ -40,7 +55,10 @@
 #' @param control List with elements \code{batch} (default 1000), \code{max.draws} (default 20000),
 #' \code{rhat.max} (default 1.01), \code{ess.min} (default 400), \code{prior.var} (variance of the
 #' Gaussian prior on standardized coefficients, default 10), \code{prmean} (prior mean of the first
-#' own lag, default 0).
+#' own lag, default 0) and \code{hac.lags} (Newey-West lags for \code{inference = "gb"}; \code{-1}, the
+#' default, picks them from the sample size).
+#' @param inference \code{"ald"} (default): asymmetric Laplace working likelihood with the Gibbs sampler.
+#' \code{"gb"}: generalized Bayes with a calibrated learning rate (see Details).
 #' @param verbose Print progress.
 #' @return An object of class \code{qbgvar} with elements \code{mean} (a \code{bgvar} object or
 #' \code{NULL}), \code{quantile} (per country, per quantile: coefficient draws of each equation),
@@ -49,6 +67,9 @@
 #' @references
 #' Boeck, M., Feldkircher, M. and F. Huber (2022) BGVAR: Bayesian Global Vector Autoregressions with
 #' Shrinkage Priors in R. \emph{Journal of Statistical Software}, 104(9), 1-28.
+#'
+#' Hardy, N. and D. Korobilis (2026) Generalized Bayesian quantile regression with calibrated learning
+#' rates. Working paper.
 #'
 #' Kozumi, H. and G. Kobayashi (2011) Gibbs sampling methods for Bayesian quantile regression.
 #' \emph{Journal of Statistical Computation and Simulation}, 81(11), 1565-1578.
@@ -72,13 +93,20 @@
 qbgvar <- function(Data, W, plag = 1, tau = seq(0.05, 0.95, by = 0.05), prior = "HS",
                    draws = 2000, burnin = 2000, thin = 1, chains = 2, Ex = NULL, trend = FALSE,
                    mean.model = TRUE, mean.args = list(), expert = NULL, cores = NULL, seed = 1L,
-                   control = list(), verbose = TRUE){
+                   control = list(), inference = c("ald", "gb"), verbose = TRUE){
   start <- Sys.time()
   #------------------------------ checks ---------------------------------------------------------#
   tau <- .qb_check_tau(tau)
+  inference <- match.arg(inference)
+  if(inference == "gb"){
+    if(!missing(prior) && !identical(prior, "normal"))
+      stop("inference = \"gb\" uses the Gaussian prior; set prior = \"normal\" (or leave 'prior' unset).")
+    prior <- "normal"
+  }
   prior <- match.arg(prior, c("HS", "normal"))
   auto <- identical(draws, "auto")
-  ctrl <- list(batch = 1000L, max.draws = 20000L, rhat.max = 1.01, ess.min = 400, prior.var = 10, prmean = 0)
+  ctrl <- list(batch = 1000L, max.draws = 20000L, rhat.max = 1.01, ess.min = 400, prior.var = 10, prmean = 0,
+               hac.lags = -1L)
   if(!is.list(control) || any(!names(control) %in% names(ctrl)))
     stop("'control' must be a list with elements among: ", paste(names(ctrl), collapse = ", "), ".")
   ctrl[names(control)] <- control
@@ -119,7 +147,8 @@ qbgvar <- function(Data, W, plag = 1, tau = seq(0.05, 0.95, by = 0.05), prior = 
   if(verbose) cat("Estimating", N, "countries x", length(tau), "quantiles x", chains, "chains on", cores, "core(s)...\n")
   res <- applyfun(seq_len(nrow(tasks)), function(i){
     try(.qb_fit_task(designs[[tasks$country[i]]], tau[tasks$tau[i]], chains,
-                     streams[(i - 1) * chains + seq_len(chains)], draws, auto, burnin, thin, prior, ctrl), silent = TRUE)
+                     streams[(i - 1) * chains + seq_len(chains)], draws, auto, burnin, thin, prior, ctrl,
+                     inference), silent = TRUE)
   })
   .qb_stop_on_errors(res, tasks, cN, tau)
   diag <- do.call(rbind, lapply(seq_len(nrow(tasks)), function(i)
@@ -142,7 +171,7 @@ qbgvar <- function(Data, W, plag = 1, tau = seq(0.05, 0.95, by = 0.05), prior = 
   out <- structure(list(mean = if(mean.model) mean_fit else NULL,
                         quantile = quant, diagnostics = diag, tau = tau,
                         xglobal = xglobal, gW = gW,
-                        args = list(lags = lags, prior = prior, draws = if(auto) "auto" else draws,
+                        args = list(lags = lags, prior = prior, inference = inference, draws = if(auto) "auto" else draws,
                                     burnin = burnin, thin = thin, chains = chains, trend = trend, Ex = Ex,
                                     seed = seed, control = ctrl, cores = cores, dates = mean_fit$args$time,
                                     time = difftime(Sys.time(), start, units = "mins"))),
@@ -264,10 +293,10 @@ coef.qbgvar <- function(object, ..., stat = stats::median){
 }
 
 # One chain for one country at one quantile level: equation-by-equation recursive QR.
-.qb_country_tau <- function(design, tau, ndraws, nburn, thin, prior, ctrl, state = NULL){
+.qb_country_tau <- function(design, tau, ndraws, nburn, thin, prior, ctrl, state = NULL, inference = "ald"){
   Y <- design$Y; X <- design$X; M <- design$M
   prior_code <- if(prior == "HS") 1L else 0L
-  out <- list(beta = list(), sigma = list(), loglik = list(), state = list(), tau = tau)
+  out <- list(beta = list(), sigma = list(), loglik = list(), state = list(), tau = tau, eta = numeric(0))
   for(j in seq_len(M)){
     Xj <- if(j > 1) cbind(X, Y[, seq_len(j - 1), drop = FALSE]) else X
     if(j > 1) colnames(Xj)[(ncol(X) + 1):ncol(Xj)] <- colnames(Y)[seq_len(j - 1)]
@@ -280,8 +309,20 @@ coef.qbgvar <- function(object, ..., stat = stats::median){
     own1 <- which(colnames(Xj) == paste0(colnames(Y)[j], ".lag1"))
     if(length(own1)) pm[own1] <- ctrl$prmean * sx[own1] / sy
     pv <- rep(ctrl$prior.var, k); pv[det] <- 100
-    fit <- bqr_sampler(ys, Xs, tau, as.integer(ndraws), as.integer(nburn), as.integer(thin), prior_code,
-                       pm, pv, as.integer(!det), 3, 2, state[[j]])
+    if(inference == "gb"){
+      # Generalized Bayes (Hardy and Korobilis): exp(-eta * check loss) x Gaussian prior with eta calibrated
+      # by sandwich variance matching, sampled as the ALD posterior with the scale fixed at 1/eta. The
+      # calibration is done once per equation and kept in the chain state when chains are extended.
+      eta <- if(!is.null(state[[j]]$eta)) state[[j]]$eta else
+        gbqr_eta(ys, Xs, tau, pm, pv, as.integer(if(is.null(ctrl$hac.lags)) -1L else ctrl$hac.lags))$eta
+      fit <- bqr_sampler(ys, Xs, tau, as.integer(ndraws), as.integer(nburn), as.integer(thin), 0L,
+                         pm, pv, as.integer(!det), 3, 2, state[[j]], 1 / eta)
+      fit$state$eta <- eta
+      out$eta[colnames(Y)[j]] <- eta
+    }else{
+      fit <- bqr_sampler(ys, Xs, tau, as.integer(ndraws), as.integer(nburn), as.integer(thin), prior_code,
+                         pm, pv, as.integer(!det), 3, 2, state[[j]])
+    }
     b <- fit$beta * sy / sx
     rownames(b) <- colnames(Xj)
     out$beta[[colnames(Y)[j]]]   <- b
@@ -308,7 +349,8 @@ coef.qbgvar <- function(object, ..., stat = stats::median){
        beta = stats::setNames(lapply(eqs, function(eq) do.call(cbind, lapply(chains, function(ch) ch$beta[[eq]]))), eqs),
        sigma = stats::setNames(lapply(eqs, function(eq) unlist(lapply(chains, function(ch) ch$sigma[[eq]]), use.names = FALSE)), eqs),
        loglik = stats::setNames(lapply(eqs, function(eq) unlist(lapply(chains, function(ch) ch$loglik[[eq]]), use.names = FALSE)), eqs),
-       chain = rep(seq_along(chains), each = length(chains[[1]]$sigma[[1]])))
+       chain = rep(seq_along(chains), each = length(chains[[1]]$sigma[[1]])),
+       eta = if(length(chains[[1]]$eta)) chains[[1]]$eta else NULL)
 }
 
 .qb_stop_on_errors <- function(res, tasks, cN, tau){
@@ -322,10 +364,10 @@ coef.qbgvar <- function(object, ..., stat = stats::median){
 }
 
 # Run the chains of one (country, quantile) task; with auto = TRUE extend them until convergence.
-.qb_fit_task <- function(design, tau, chains, streams, draws, auto, burnin, thin, prior, ctrl){
+.qb_fit_task <- function(design, tau, chains, streams, draws, auto, burnin, thin, prior, ctrl, inference = "ald"){
   run <- function(c, ndraws, nburn, state){
     assign(".Random.seed", streams[[c]], envir = globalenv())
-    out <- .qb_country_tau(design, tau, ndraws, nburn, thin, prior, ctrl, state)
+    out <- .qb_country_tau(design, tau, ndraws, nburn, thin, prior, ctrl, state, inference)
     streams[[c]] <<- get(".Random.seed", envir = globalenv())
     out
   }
@@ -350,7 +392,9 @@ coef.qbgvar <- function(object, ..., stat = stats::median){
     n <- ncol(mats[[1]]); P <- nrow(mats[[1]]); m <- length(mats)
     arr <- array(NA_real_, c(n, m, P))
     for(c in seq_len(m)) arr[, c, ] <- t(mats[[c]])
-    dg <- diag_rhat_ess(arr)
+    # parameters held fixed (the scale under inference = "gb") have no R-hat or ESS
+    vary <- apply(arr, 3, function(a) diff(range(a)) > 0)
+    dg <- diag_rhat_ess(arr[, , vary, drop = FALSE])
     data.frame(equation = eq, draws = n, rhat = if(m > 1) max(dg$rhat) else NA_real_, ess = min(dg$ess),
                stringsAsFactors = FALSE)
   }))
