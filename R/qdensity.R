@@ -52,7 +52,7 @@ qforecast <- function(x, variables, horizons = 1:4, origins = NULL, draws = 50, 
   })
   old_seed <- if(exists(".Random.seed", envir = globalenv())) get(".Random.seed", envir = globalenv()) else NULL
   on.exit(if(is.null(old_seed)) suppressWarnings(rm(".Random.seed", envir = globalenv())) else assign(".Random.seed", old_seed, envir = globalenv()))
-  set.seed(seed)
+  set.seed(seed, kind = "Mersenne-Twister", normal.kind = "Inversion")   # independent of the caller's RNG kind
   seeds <- matrix(floor(stats::runif(S * length(origins)) * 2^52), S, length(origins))
   H <- max(horizons); nv <- length(variables); no <- length(origins)
   resp <- as.integer(match(variables, vn) - 1)
@@ -309,7 +309,7 @@ pit_test <- function(x, horizon = 1, variable = NULL, boot = 999, seed = 1L){
   }else{
     old_seed <- if(exists(".Random.seed", envir = globalenv())) get(".Random.seed", envir = globalenv()) else NULL
     on.exit(if(is.null(old_seed)) suppressWarnings(rm(".Random.seed", envir = globalenv())) else assign(".Random.seed", old_seed, envir = globalenv()))
-    set.seed(seed)
+    set.seed(seed, kind = "Mersenne-Twister", normal.kind = "Inversion")   # independent of the caller's RNG kind
     l <- max(horizon, ceiling(P^(1/3)))
     nb <- ceiling(P / l)
     # bootstrap the centred empirical process

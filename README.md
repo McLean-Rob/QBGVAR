@@ -15,7 +15,8 @@ Investment-at-Risk analysis. It is under active development (phase 3 of the plan
 | 3c | Dynamic connectedness (TO/FROM/NET over time), tail extrapolation in simulation | done |
 | 4a | Growth-at-Risk densities (skewed t), expected shortfall/longrise, entropy, PIT tests, 3D figure | in review |
 | 4b | GIRF and fan-chart graphics with bands, Excel export | planned |
-| 4c | Conformal calibration, generalized Bayes bands, quantile backtests | planned |
+| 4c | Out-of-sample evaluation, quantile backtests, conformal calibration (split, ACI) | in review |
+| 4d | Generalized Bayes (Hardy-Korobilis) bands | planned |
 | 5 | Vignette, R Journal article, CRAN | planned |
 
 ## Quick start
@@ -71,6 +72,15 @@ plot_density_date(dens, "2008.75", "US.y", 1)    # one date vs unconditional and
 
 The predictive quantiles come from simulating the whole global system from each date, so they include
 spillovers and the propagation over the horizon. Use growth rates, as Adrian et al. (2019) do.
+
+### Out-of-sample evaluation and conformal calibration
+
+```r
+oos <- qbgvar_oos(model, variables = "US.y", horizons = c(1, 4), start = 80, refit.every = 4)
+evaluate_oos(oos, tau = c(0.05, 0.95), calibration = c("none", "split", "aci"))
+# hit rate, Kupiec, Christoffersen, DQ, Gaglianone et al. (2011), quantile score
+qs_compare(y, q_model, q_benchmark, tau = 0.05, h = 1)   # QS ratio and Diebold-Mariano
+```
 
 ### Dynamic connectedness
 

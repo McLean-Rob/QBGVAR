@@ -82,7 +82,7 @@ qsimulate <- function(x, shock, theta, type = c("quantile", "impulse"), response
   init <- matrix(as.numeric(init), K, pmax)
   old_seed <- if(exists(".Random.seed", envir = globalenv())) get(".Random.seed", envir = globalenv()) else NULL
   on.exit(if(is.null(old_seed)) suppressWarnings(rm(".Random.seed", envir = globalenv())) else assign(".Random.seed", old_seed, envir = globalenv()))
-  set.seed(seed)
+  set.seed(seed, kind = "Mersenne-Twister", normal.kind = "Inversion")   # independent of the caller's RNG kind
   seeds <- floor(stats::runif(S) * 2^52)
   nh <- n.ahead + 1
   out <- qsim_cpp(countries, grid, init, as.integer(pmax), as.integer(nh), as.integer(paths), as.integer(S),
