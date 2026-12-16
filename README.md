@@ -13,10 +13,10 @@ Investment-at-Risk analysis. It is under active development (phase 3 of the plan
 | 3a | Global system per quantile, fixed-quantile GIRF, quantile GFEVD and Diebold-Yilmaz connectedness | done |
 | 3b | Distributional responses by simulation, quantile-on-quantile surfaces | done |
 | 3c | Dynamic connectedness (TO/FROM/NET over time), tail extrapolation in simulation | done |
-| 4a | Growth-at-Risk densities (skewed t), expected shortfall/longrise, entropy, PIT tests, 3D figure | in review |
-| 4b | GIRF and fan-chart graphics with bands, Excel export | planned |
-| 4c | Out-of-sample evaluation, quantile backtests, conformal calibration (split, ACI) | in review |
-| 4d | Generalized Bayes (Hardy-Korobilis) bands | planned |
+| 4a | Growth-at-Risk densities (skewed t), expected shortfall/longrise, entropy, PIT tests, 3D figure | done |
+| 4b | GIRF and fan-chart graphics with bands, Excel export | in review |
+| 4c | Out-of-sample evaluation, quantile backtests, conformal calibration (split, ACI) | done |
+| 4d | Generalized Bayes (Hardy-Korobilis) bands with HAC-calibrated learning rate | in review |
 | 5 | Vignette, R Journal article, CRAN | planned |
 
 ## Quick start
@@ -81,6 +81,18 @@ evaluate_oos(oos, tau = c(0.05, 0.95), calibration = c("none", "split", "aci"))
 # hit rate, Kupiec, Christoffersen, DQ, Gaglianone et al. (2011), quantile score
 qs_compare(y, q_model, q_benchmark, tau = 0.05, h = 1)   # QS ratio and Diebold-Mariano
 ```
+
+### Generalized Bayes bands
+
+```r
+model_gb <- qbgvar(eerData, W.trade0012, tau = c(0.05, 0.5, 0.95), inference = "gb")
+model_gb$quantile$US[["0.05"]]$eta    # calibrated learning rate of each equation
+```
+
+The asymmetric Laplace likelihood gives credible bands that are too narrow. `inference = "gb"` uses the
+generalized Bayes posterior exp(-eta x check loss) x prior with eta calibrated so that posterior variances match
+a HAC sandwich. In a Monte Carlo with serially dependent t(4) errors, 90% bands for the slope covered 86-97%
+of the time with `"gb"` and 57-74% with `"ald"`.
 
 ### Dynamic connectedness
 

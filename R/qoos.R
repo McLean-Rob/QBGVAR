@@ -49,7 +49,8 @@ qbgvar_oos <- function(x, variables, horizons = 1, start = NULL, end = NULL, ref
     xs <- x$xglobal[seq_len(refits[tasks$refit[i]]), , drop = FALSE]
     d <- .qb_country_design(tasks$country[i], cN, xs, x$gW, NULL, lags, x$args$trend)
     out <- try(.qb_fit_task(d, tau[tasks$tau[i]], 1L, streams[i], draws, FALSE, burnin, 1L, x$args$prior,
-                            x$args$control), silent = TRUE)
+                            x$args$control, if(is.null(x$args$inference)) "ald" else x$args$inference),
+                     silent = TRUE)
     if(inherits(out, "try-error")) out else list(fit = out$fit)
   })
   .qb_stop_on_errors(res, tasks, cN, tau)

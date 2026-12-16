@@ -22,6 +22,7 @@ qbgvar(
   cores = NULL,
   seed = 1L,
   control = list(),
+  inference = c("ald", "gb"),
   verbose = TRUE
 )
 }
@@ -51,7 +52,11 @@ qbgvar(
 \item{control}{List with elements \code{batch} (default 1000), \code{max.draws} (default 20000),
 \code{rhat.max} (default 1.01), \code{ess.min} (default 400), \code{prior.var} (variance of the
 Gaussian prior on standardized coefficients, default 10), \code{prmean} (prior mean of the first
-own lag, default 0).}
+own lag, default 0) and \code{hac.lags} (Newey-West lags for \code{inference = "gb"}; \code{-1}, the
+default, picks them from the sample size).}
+
+\item{inference}{\code{"ald"} (default): asymmetric Laplace working likelihood with the Gibbs sampler.
+\code{"gb"}: generalized Bayes with a calibrated learning rate (see Details).}
 
 \item{verbose}{Print progress.}
 }
@@ -89,7 +94,22 @@ meet the criteria.
 
 The asymmetric Laplace likelihood is a working likelihood: posterior means are well behaved, but
 posterior credible intervals of the coefficients can be too narrow (see, e.g., Yang, Wang and He,
-2016). Predictive quantiles should be checked out of sample (see the conformal tools, planned).
+2016). Predictive quantiles should be checked out of sample (see \code{\link{qbgvar_oos}}).
+
+With \code{inference = "gb"} the working likelihood is replaced by the generalized Bayes posterior of
+Hardy and Korobilis (2026), \eqn{\pi(\beta) \propto \exp\{-\eta \sum_t \rho_\tau(y_t - x_t'\beta)\}
+N(\beta \mid m, V)}, with no latent variables. The learning rate \eqn{\eta} is chosen for each
+country, equation and quantile so that the Laplace approximation of the posterior variances matches,
+coordinate by coordinate and in logs (minimizing \eqn{\sum_j \log(d_j/t_j)^2}, which treats too wide and
+too narrow bands alike and stays stable with collinear regressors), the sandwich variance \eqn{(J + P/n)^{-1} I (J + P/n)^{-1}}, where \eqn{J} is
+a Gaussian-kernel version of the Powell (1991) estimate (Hall-Sheather bandwidth) of the curvature of the check loss, \eqn{I} a
+Newey-West estimate of the covariance of the scores (lags \code{hac.lags}, default
+\eqn{\lfloor 4 (n/100)^{2/9} \rfloor}) and \eqn{P} the prior precision. The HAC estimate keeps the
+bands valid when the quantile errors are serially dependent, as in misspecified dynamic models. As
+\eqn{\exp\{-\eta \rho_\tau(u)\}} is the asymmetric Laplace kernel with scale \eqn{1/\eta}, the posterior
+is sampled with the same Gibbs sampler as \code{inference = "ald"} with the scale fixed at
+\eqn{1/\eta}. Only the Gaussian prior is available; the calibrated \eqn{\eta} of each equation (on
+the standardized data) is stored in \code{$quantile[[country]][[tau]]$eta}.
 }
 \examples{
 \donttest{
@@ -104,6 +124,9 @@ model
 \references{
 Boeck, M., Feldkircher, M. and F. Huber (2022) BGVAR: Bayesian Global Vector Autoregressions with
 Shrinkage Priors in R. \emph{Journal of Statistical Software}, 104(9), 1-28.
+
+Hardy, N. and D. Korobilis (2026) Generalized Bayesian quantile regression with calibrated learning
+rates. Working paper.
 
 Kozumi, H. and G. Kobayashi (2011) Gibbs sampling methods for Bayesian quantile regression.
 \emph{Journal of Statistical Computation and Simulation}, 81(11), 1565-1578.

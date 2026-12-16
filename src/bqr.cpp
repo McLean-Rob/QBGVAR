@@ -35,7 +35,7 @@ List bqr_sampler(const arma::vec& y, const arma::mat& X, const double tau,
                  const int draws, const int burnin, const int thin,
                  const int prior, const arma::vec& prior_mean, const arma::vec& prior_var,
                  const arma::uvec& shrink, const double a_sigma = 3.0, const double b_sigma = 2.0,
-                 Rcpp::Nullable<Rcpp::List> init = R_NilValue){
+                 Rcpp::Nullable<Rcpp::List> init = R_NilValue, const double fixed_sigma = -1.0){
   const int T = X.n_rows, k = X.n_cols;
   if((int)y.n_elem != T) Rcpp::stop("bqr_sampler: y and X have different numbers of rows.");
   if(tau <= 0.0 || tau >= 1.0) Rcpp::stop("bqr_sampler: tau must lie strictly between 0 and 1.");
@@ -52,7 +52,7 @@ List bqr_sampler(const arma::vec& y, const arma::mat& X, const double tau,
   mat XtX = X.t()*X; XtX.diag() += 1e-6;
   vec beta = solve(XtX, X.t()*y, solve_opts::likely_sympd);
   vec v(T, fill::ones);
-  double sigma = 1.0;
+  double sigma = fixed_sigma > 0 ? fixed_sigma : 1.0;
 
   // prior variances actually used in the beta step
   vec V = prior_var;
@@ -100,7 +100,10 @@ List bqr_sampler(const arma::vec& y, const arma::mat& X, const double tau,
 
     // 3) sigma | beta, v ~ IG(a + 3T/2, b + sum v + sum (e - theta v)^2 / (2 psi2 v))
     vec r = e - theta*v;
-    sigma = rinvgamma(a_sigma + 1.5*T, b_sigma + accu(v) + accu(square(r) / (2.0*psi2*v)));
+    // with fixed_sigma > 0 the scale stays fixed: the posterior is then the generalized Bayes posterior
+    // exp(-sum rho_tau / sigma) x prior, i.e. learning rate eta = 1 / sigma
+    if(fixed_sigma <= 0)
+      sigma = rinvgamma(a_sigma + 1.5*T, b_sigma + accu(v) + accu(square(r) / (2.0*psi2*v)));
 
     // 4) Horseshoe
     if(prior == 1 && ks > 0){

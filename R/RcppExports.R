@@ -11,8 +11,8 @@ BVAR_linear <- function(Yraw, Wraw, Exraw, lags, draws, burnin, thin, cons, tren
 
 #' @name bqr_sampler
 #' @noRd
-bqr_sampler <- function(y, X, tau, draws, burnin, thin, prior, prior_mean, prior_var, shrink, a_sigma = 3.0, b_sigma = 2.0, init = NULL) {
-    .Call(`_QBGVAR_bqr_sampler`, y, X, tau, draws, burnin, thin, prior, prior_mean, prior_var, shrink, a_sigma, b_sigma, init)
+bqr_sampler <- function(y, X, tau, draws, burnin, thin, prior, prior_mean, prior_var, shrink, a_sigma = 3.0, b_sigma = 2.0, init = NULL, fixed_sigma = -1.0) {
+    .Call(`_QBGVAR_bqr_sampler`, y, X, tau, draws, burnin, thin, prior, prior_mean, prior_var, shrink, a_sigma, b_sigma, init, fixed_sigma)
 }
 
 #' @name diag_rhat_ess
@@ -25,6 +25,12 @@ diag_rhat_ess <- function(draws) {
 #' @noRd
 do_rgig1 <- function(lambda, chi, psi) {
     .Call(`_QBGVAR_do_rgig1`, lambda, chi, psi)
+}
+
+#' @name gbqr_eta
+#' @noRd
+gbqr_eta <- function(y, X, tau, prior_mean, prior_var, hac_lags = -1L) {
+    .Call(`_QBGVAR_gbqr_eta`, y, X, tau, prior_mean, prior_var, hac_lags)
 }
 
 #' @name gfevd_running
