@@ -89,5 +89,11 @@ test_that("density plots", {
   expect_s3_class(plot_density_date(d, "2002"), "ggplot")
   pdf(NULL); r <- plot_density3d(d); grDevices::dev.off()
   expect_false(r$relative)
-  expect_equal(dim(r$density), c(4, 120))
+  expect_equal(dim(r$density), c(4, 160))
+  expect_equal(dim(r$pmat), c(4, 4))
+  # the first origin is drawn at the back: further from the viewer than the last one (painter's order)
+  far <- c(mean(r$grid), -r$time[1], 0, 1) %*% r$pmat
+  near <- c(mean(r$grid), -r$time[4], 0, 1) %*% r$pmat
+  expect_gt(far[4], near[4])
+  expect_error(plot_density3d(structure(list(fit = d$fit[1, ]), class = "qbgvar.density")), "two origins")
 })

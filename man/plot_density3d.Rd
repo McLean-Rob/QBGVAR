@@ -8,10 +8,16 @@ plot_density3d(
   x,
   variable = NULL,
   horizon = NULL,
-  ngrid = 120,
+  ngrid = 160,
   relative = NULL,
-  theta = -35,
-  phi = 25,
+  xlim = NULL,
+  theta = -18,
+  phi = 32,
+  colors = NULL,
+  contours = TRUE,
+  date.ticks = 9,
+  xlab = NULL,
+  zlab = NULL,
   ...
 )
 }
@@ -27,14 +33,35 @@ plot_density3d(
 densities are wide, as for data in levels, a common axis would show only spikes. Adrian et al. (2019)
 plot growth rates, for which the common axis is the natural choice.}
 
-\item{theta, phi}{Viewing angles passed to \code{persp}.}
+\item{xlim}{Range of the value axis. Default: from the lowest expected shortfall to the highest
+long-rise quantile, with a margin.}
 
-\item{...}{Further arguments to \code{graphics::persp}.}
+\item{theta, phi}{Viewing angles (as in \code{persp}): azimuth and colatitude in degrees.}
+
+\item{colors}{Colour scale for the heights, from low to high. Default: a blue-green-yellow scale close to
+MATLAB's default.}
+
+\item{contours}{Draw the density contours on the plane below the surface.}
+
+\item{date.ticks}{Number of date labels.}
+
+\item{xlab, zlab}{Axis labels (\code{zlab} is not drawn by default, as in the original figure).}
+
+\item{...}{Further graphical parameters passed to \code{graphics::par}.}
 }
 \value{
-Invisibly, the list with the date index, the value grid and the density matrix.
+Invisibly, the list with the date index, the value grid, the density matrix, whether the
+axis is relative to the median and the
+projection matrix (for adding elements with \code{grDevices::trans3d}).
 }
 \description{
-The fitted skewed t densities of one variable and horizon over all origins, as in the
-three-dimensional figure of Adrian, Boyarchenko and Giannone (2019).
+The fitted skewed t densities of one variable and horizon over all origins, drawn like
+Figure 1 of Adrian, Boyarchenko and Giannone (2019): a mesh with one thin line per origin and per point
+of the value axis, coloured by height on a blue-green-yellow scale, an oblique view from above with the
+first origin at the back, density contours projected on a plane below the surface and a light grey
+grid on the back walls.
+}
+\references{
+Adrian, T., Boyarchenko, N. and D. Giannone (2019) Vulnerable growth. \emph{American
+Economic Review}, 109(4), 1263-1289.
 }
