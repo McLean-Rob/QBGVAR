@@ -144,7 +144,7 @@ qbgvar <- function(Data, W, plag = 1, tau = seq(0.05, 0.95, by = 0.05), prior = 
                         xglobal = xglobal, gW = gW,
                         args = list(lags = lags, prior = prior, draws = if(auto) "auto" else draws,
                                     burnin = burnin, thin = thin, chains = chains, trend = trend, Ex = Ex,
-                                    seed = seed, control = ctrl, cores = cores,
+                                    seed = seed, control = ctrl, cores = cores, dates = mean_fit$args$time,
                                     time = difftime(Sys.time(), start, units = "mins"))),
                    class = "qbgvar")
   if(verbose) cat("Done in", round(as.numeric(out$args$time), 2), "minutes.\n")

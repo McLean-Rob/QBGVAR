@@ -52,7 +52,8 @@ test_that("a quantile scenario only changes the shocked periods through the shoc
   # it may not, because of quantile crossing and contemporaneous feedback through the star variables).
   expect_gt(mean(s$sims["US.y", 1, 3, ]), mean(s$sims["US.y", 1, 2, ]))
   expect_equal(dimnames(s$sims)$scenario, c("baseline", "theta=0.3", "theta=0.7"))
-  expect_warning(qsimulate(fit, shock = "US.y", theta = 0.05, draws = 5, paths = 2, n.ahead = 1), "clamped")
+  expect_warning(qsimulate(fit, shock = "US.y", theta = 0.05, draws = 5, paths = 2, n.ahead = 1), "extrapolated")
+  expect_warning(qsimulate(fit, shock = "US.y", theta = 0.05, draws = 5, paths = 2, n.ahead = 1, tails = "clamp"), "clamped")
 })
 
 test_that("distributional_response and qq_surface return consistent tables", {
@@ -68,4 +69,20 @@ test_that("distributional_response and qq_surface return consistent tables", {
   expect_false(anyNA(q$surface))
   expect_error(qsimulate(fit, shock = "XX.y", theta = 0.5), "shock")
   expect_error(qsimulate(fit, shock = "US.y", theta = 1.2), "\\(0, 1\\)")
+})
+
+test_that("exponential tails widen the simulated distribution beyond the grid and match the formula", {
+  cl <- qsimulate(fit, shock = "US.y", theta = 0.5, responses = "US.y", draws = 20, paths = 50, n.ahead = 0,
+                  tails = "clamp")
+  ex <- qsimulate(fit, shock = "US.y", theta = 0.5, responses = "US.y", draws = 20, paths = 50, n.ahead = 0)
+  r <- function(s) diff(stats::quantile(s$sims["US.y", 1, 1, ], c(0.02, 0.98)))
+  expect_gt(r(ex), r(cl))
+  # Exponential tails coincide with linear interpolation inside the grid: a model whose two grid levels
+  # are 0.25 and 0.75 gives the same scenario effect with both settings when every u is inside the grid.
+  f3 <- fit; f3$tau <- c(1e-9, 1 - 1e-9)   # pretend the grid covers (0, 1): nothing is outside it
+  names_old <- QBGVAR:::.qb_tau_names(c(0.25, 0.75)); names_new <- QBGVAR:::.qb_tau_names(f3$tau)
+  for(cc in names(f3$quantile)) names(f3$quantile[[cc]]) <- names_new[match(names(f3$quantile[[cc]]), names_old)]
+  e1 <- qsimulate(f3, shock = "US.y", theta = 0.3, draws = 5, paths = 5, n.ahead = 1)
+  e2 <- qsimulate(f3, shock = "US.y", theta = 0.3, draws = 5, paths = 5, n.ahead = 1, tails = "clamp")
+  expect_equal(e1$sims, e2$sims)
 })

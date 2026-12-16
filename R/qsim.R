@@ -6,8 +6,11 @@
 #' @details At every horizon each equation of each country draws its own quantile level
 #' \eqn{u \sim U(0,1)}, and its coefficients are interpolated linearly between the two estimated
 #' quantile levels around \eqn{u} (Chavleishvili and Manganelli, 2024). Levels outside the estimated grid
-#' are clamped to its ends, so tails beyond \code{min(tau)} and \code{max(tau)} are not extrapolated:
-#' use a grid that covers the tails of interest. Because the star variables enter contemporaneously,
+#' are extrapolated by default (\code{tails = "exponential"}): beyond the first (last) two grid levels the
+#' conditional quantile of the equation, at the current state, is extended log-linearly in \eqn{u}
+#' (\eqn{1-u}), which gives exponential tails like those of the asymmetric Laplace and avoids truncating
+#' the simulated distribution at \code{min(tau)} and \code{max(tau)}. \code{tails = "clamp"} holds the
+#' coefficients at the ends of the grid instead (no draw goes beyond them). Because the star variables enter contemporaneously,
 #' every step solves \eqn{G(u) y_t = \sum_p H_p(u) y_{t-p} + c(u)} for the whole world.
 #'
 #' Two scenario types are available. \code{type = "quantile"} fixes the quantile level of the equation of
@@ -33,6 +36,8 @@
 #' @param draws Number of posterior draws.
 #' @param paths Number of simulated paths per draw.
 #' @param start Row of the data where the simulation starts from (default: last observation).
+#' @param tails \code{"exponential"} (default) or \code{"clamp"}: treatment of quantile levels outside the
+#' estimated grid (see Details).
 #' @param seed Integer seed.
 #' @param cores Number of threads.
 #' @return An object of class \code{qbgvar.sim} with \code{sims}, an array response x horizon x scenario x
@@ -41,10 +46,11 @@
 #' vector autoregression. \emph{Journal of Applied Econometrics}, 39(1), 66-85.
 #' @export
 qsimulate <- function(x, shock, theta, type = c("quantile", "impulse"), responses = NULL, n.ahead = 12,
-                      periods = 0, draws = 200, paths = 50, start = NULL, seed = 1L, cores = NULL){
+                      periods = 0, draws = 200, paths = 50, start = NULL, tails = c("exponential", "clamp"),
+                      seed = 1L, cores = NULL){
   if(!inherits(x, "qbgvar")) stop("'x' must be a 'qbgvar' object.")
   if(!is.null(x$args$Ex)) stop("Simulation with truly exogenous variables (Ex) is not supported yet.")
-  type <- match.arg(type)
+  type <- match.arg(type); tails <- match.arg(tails)
   grid <- x$tau
   if(length(grid) < 2) stop("Simulation needs at least two estimated quantile levels.")
   vn <- colnames(x$xglobal); K <- length(vn)
@@ -53,7 +59,8 @@ qsimulate <- function(x, shock, theta, type = c("quantile", "impulse"), response
   if(type == "quantile" && any(theta <= 0 | theta >= 1)) stop("For type = \"quantile\", 'theta' must lie in (0, 1).")
   if(type == "quantile" && any(theta < min(grid) | theta > max(grid)))
     warning("Some 'theta' lie outside the estimated quantile grid [", min(grid), ", ", max(grid),
-            "]; they are clamped to its ends.", call. = FALSE)
+            "]; they are ", if(tails == "clamp") "clamped to its ends." else "extrapolated (exponential tails).",
+            call. = FALSE)
   if(is.null(responses)) responses <- vn
   if(any(!responses %in% vn)) stop("Unknown variable(s) in 'responses'.")
   if(!.is_integer_count(n.ahead, 0)) stop("'n.ahead' must be a non-negative whole number.")
@@ -81,12 +88,12 @@ qsimulate <- function(x, shock, theta, type = c("quantile", "impulse"), response
   out <- qsim_cpp(countries, grid, init, as.integer(pmax), as.integer(nh), as.integer(paths), as.integer(S),
                   as.numeric(start - pmax + 1), as.integer(match(shock, vn) - 1), as.numeric(theta),
                   if(type == "quantile") 0L else 1L, as.integer(periods), as.integer(match(responses, vn) - 1),
-                  seeds, as.integer(cores))
+                  seeds, as.integer(cores), tails == "exponential")
   sims <- array(out, c(length(responses), nh, length(theta) + 1, S * paths),
                 dimnames = list(response = responses, horizon = 0:n.ahead,
                                 scenario = c("baseline", paste0(if(type == "quantile") "theta=" else "size=", theta)),
                                 NULL))
-  structure(list(sims = sims, shock = shock, theta = theta, type = type, periods = periods, draws = S,
+  structure(list(sims = sims, shock = shock, theta = theta, type = type, periods = periods, draws = S, tails = tails,
                  paths = paths, start = start, grid = grid,
                  share_nonfinite = mean(!is.finite(sims))), class = "qbgvar.sim")
 }

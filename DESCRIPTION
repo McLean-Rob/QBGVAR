@@ -26,10 +26,10 @@ Encoding: UTF-8
 Language: en-US
 Depends: R (>= 4.1.0)
 SystemRequirements: GNU make
-Imports: abind, bayesm, coda, GIGrvg, graphics, knitr, MASS, Matrix,
+Imports: abind, bayesm, coda, GIGrvg, graphics, grDevices, knitr, MASS, Matrix,
         methods, parallel, Rcpp (>= 1.0.3), RcppParallel, readxl,
         stats, stochvol (>= 3.0.3), utils, xts, zoo
-Suggests: posterior, quantreg, testthat (>= 3.2.0)
+Suggests: circlize, ggplot2, posterior, quantreg, testthat (>= 3.2.0)
 LinkingTo: Rcpp, RcppArmadillo, RcppProgress, RcppParallel, stochvol,
         GIGrvg
 LazyData: true

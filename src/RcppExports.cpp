@@ -115,6 +115,22 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// gfevd_tv
+Rcpp::List gfevd_tv(const arma::cube& A_large, const arma::cube& Ginv_large, const arma::cube& S_t, const int plag, const int n_ahead, const int ncores);
+RcppExport SEXP _QBGVAR_gfevd_tv(SEXP A_largeSEXP, SEXP Ginv_largeSEXP, SEXP S_tSEXP, SEXP plagSEXP, SEXP n_aheadSEXP, SEXP ncoresSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const arma::cube& >::type A_large(A_largeSEXP);
+    Rcpp::traits::input_parameter< const arma::cube& >::type Ginv_large(Ginv_largeSEXP);
+    Rcpp::traits::input_parameter< const arma::cube& >::type S_t(S_tSEXP);
+    Rcpp::traits::input_parameter< const int >::type plag(plagSEXP);
+    Rcpp::traits::input_parameter< const int >::type n_ahead(n_aheadSEXP);
+    Rcpp::traits::input_parameter< const int >::type ncores(ncoresSEXP);
+    rcpp_result_gen = Rcpp::wrap(gfevd_tv(A_large, Ginv_large, S_t, plag, n_ahead, ncores));
+    return rcpp_result_gen;
+END_RCPP
+}
 // gvar_stacking
 List gvar_stacking(const arma::mat xglobal, const int plag, const Rcpp::List globalpost, const int draws, const int thin, const bool trend, const bool eigen, const bool verbose, const int ncores);
 RcppExport SEXP _QBGVAR_gvar_stacking(SEXP xglobalSEXP, SEXP plagSEXP, SEXP globalpostSEXP, SEXP drawsSEXP, SEXP thinSEXP, SEXP trendSEXP, SEXP eigenSEXP, SEXP verboseSEXP, SEXP ncoresSEXP) {
@@ -184,8 +200,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // qsim_cpp
-arma::cube qsim_cpp(const Rcpp::List& countries, const arma::vec& grid, const arma::mat& init, const int plag, const int nhor, const int paths, const int ndraws, const double t0, const int shock, const arma::vec& theta, const int type, const arma::uvec& periods, const arma::uvec& resp, const Rcpp::NumericVector& seeds, const int ncores);
-RcppExport SEXP _QBGVAR_qsim_cpp(SEXP countriesSEXP, SEXP gridSEXP, SEXP initSEXP, SEXP plagSEXP, SEXP nhorSEXP, SEXP pathsSEXP, SEXP ndrawsSEXP, SEXP t0SEXP, SEXP shockSEXP, SEXP thetaSEXP, SEXP typeSEXP, SEXP periodsSEXP, SEXP respSEXP, SEXP seedsSEXP, SEXP ncoresSEXP) {
+arma::cube qsim_cpp(const Rcpp::List& countries, const arma::vec& grid, const arma::mat& init, const int plag, const int nhor, const int paths, const int ndraws, const double t0, const int shock, const arma::vec& theta, const int type, const arma::uvec& periods, const arma::uvec& resp, const Rcpp::NumericVector& seeds, const int ncores, const bool tails);
+RcppExport SEXP _QBGVAR_qsim_cpp(SEXP countriesSEXP, SEXP gridSEXP, SEXP initSEXP, SEXP plagSEXP, SEXP nhorSEXP, SEXP pathsSEXP, SEXP ndrawsSEXP, SEXP t0SEXP, SEXP shockSEXP, SEXP thetaSEXP, SEXP typeSEXP, SEXP periodsSEXP, SEXP respSEXP, SEXP seedsSEXP, SEXP ncoresSEXP, SEXP tailsSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -204,7 +220,8 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< const arma::uvec& >::type resp(respSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type seeds(seedsSEXP);
     Rcpp::traits::input_parameter< const int >::type ncores(ncoresSEXP);
-    rcpp_result_gen = Rcpp::wrap(qsim_cpp(countries, grid, init, plag, nhor, paths, ndraws, t0, shock, theta, type, periods, resp, seeds, ncores));
+    Rcpp::traits::input_parameter< const bool >::type tails(tailsSEXP);
+    rcpp_result_gen = Rcpp::wrap(qsim_cpp(countries, grid, init, plag, nhor, paths, ndraws, t0, shock, theta, type, periods, resp, seeds, ncores, tails));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -230,11 +247,12 @@ static const R_CallMethodDef CallEntries[] = {
     {"_QBGVAR_do_rgig1", (DL_FUNC) &_QBGVAR_do_rgig1, 3},
     {"_QBGVAR_gfevd_running", (DL_FUNC) &_QBGVAR_gfevd_running, 6},
     {"_QBGVAR_girf_draws", (DL_FUNC) &_QBGVAR_girf_draws, 8},
+    {"_QBGVAR_gfevd_tv", (DL_FUNC) &_QBGVAR_gfevd_tv, 6},
     {"_QBGVAR_gvar_stacking", (DL_FUNC) &_QBGVAR_gvar_stacking, 9},
     {"_QBGVAR_globalLik", (DL_FUNC) &_QBGVAR_globalLik, 6},
     {"_QBGVAR_dmvnrm_arma_fast", (DL_FUNC) &_QBGVAR_dmvnrm_arma_fast, 4},
     {"_QBGVAR_compute_irf", (DL_FUNC) &_QBGVAR_compute_irf, 9},
-    {"_QBGVAR_qsim_cpp", (DL_FUNC) &_QBGVAR_qsim_cpp, 15},
+    {"_QBGVAR_qsim_cpp", (DL_FUNC) &_QBGVAR_qsim_cpp, 16},
     {"_QBGVAR_qb_reduced_form", (DL_FUNC) &_QBGVAR_qb_reduced_form, 4},
     {NULL, NULL, 0}
 };

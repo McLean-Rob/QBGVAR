@@ -11,8 +11,8 @@ Investment-at-Risk analysis. It is under active development (phase 3 of the plan
 | 1 | Fork of BGVAR 2.7.0, bug fixes, faster global stacking, non-regression tests, CI | done |
 | 2 | Bayesian quantile sampler (ALD, Horseshoe prior), parallel by country and quantile, R-hat/ESS stopping | done |
 | 3a | Global system per quantile, fixed-quantile GIRF, quantile GFEVD and Diebold-Yilmaz connectedness | done |
-| 3b | Distributional responses by simulation, quantile-on-quantile surfaces | in review |
-| 3c | Dynamic connectedness (TO/FROM/NET over time) | planned |
+| 3b | Distributional responses by simulation, quantile-on-quantile surfaces | done |
+| 3c | Dynamic connectedness (TO/FROM/NET over time), tail extrapolation in simulation | in review |
 | 4 | Conformal calibration, quantile tests, ggplot2 graphics, Excel export | planned |
 | 5 | Vignette, R Journal article, CRAN | planned |
 
@@ -52,7 +52,26 @@ Manganelli (2024), but for the global system with contemporaneous star variables
 scenarios share the same random numbers, so their difference isolates the scenario. On `eerData`
 (43 countries, 230 variables, 5 quantile levels, 4 cores) 10,000 paths of 9 quarters for a baseline and
 3 scenarios take about 45 seconds, and a 5 x 5 quantile-on-quantile surface about 30 seconds
-(`dev/benchmark_simulation.R`).
+(`dev/benchmark_simulation.R`). Quantile levels drawn outside the estimated grid are extrapolated with
+exponential tails (`tails = "exponential"`), so the simulated distribution is not truncated at the
+ends of the grid.
+
+### Dynamic connectedness
+
+```r
+dyn_mean <- connectedness_dynamic(model, method = "sv", horizon = 12, by = "country")
+dyn_q    <- connectedness_dynamic(model, method = "rolling", window = 80, step = 1,
+                                  tau = c(0.05, 0.5, 0.95), horizon = 12, by = "country")
+plot(dyn_q)                     # total connectedness: mean vs quantiles
+plot(dyn_q, type = "net")       # NET by country
+net_pairwise(dyn_q, "q0.05", date = "2008.75")
+chord_connectedness(dyn_q, "q0.05", date = "2008.75", threshold = 1)   # needs circlize
+head(as.data.frame(dyn_q))      # long format: model, tau, date, unit, TO, FROM, NET, total
+```
+
+With stochastic volatility the mean model has a covariance matrix per period, so its connectedness
+moves over time without re-estimation. The quantile models have no time-varying covariance, so their
+series comes from rolling windows, as in Diebold and Yilmaz.
 
 `qbgvar()` estimates the mean model with `bgvar()` and, with the same data, weights and lags, a
 Bayesian quantile regression (asymmetric Laplace working likelihood, Kozumi-Kobayashi Gibbs sampler,

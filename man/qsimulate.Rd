@@ -15,6 +15,7 @@ qsimulate(
   draws = 200,
   paths = 50,
   start = NULL,
+  tails = c("exponential", "clamp"),
   seed = 1L,
   cores = NULL
 )
@@ -41,6 +42,9 @@ qsimulate(
 
 \item{start}{Row of the data where the simulation starts from (default: last observation).}
 
+\item{tails}{\code{"exponential"} (default) or \code{"clamp"}: treatment of quantile levels outside the
+estimated grid (see Details).}
+
 \item{seed}{Integer seed.}
 
 \item{cores}{Number of threads.}
@@ -58,8 +62,11 @@ with and without a scenario, so that the effect of the scenario on any quantile 
 At every horizon each equation of each country draws its own quantile level
 \eqn{u \sim U(0,1)}, and its coefficients are interpolated linearly between the two estimated
 quantile levels around \eqn{u} (Chavleishvili and Manganelli, 2024). Levels outside the estimated grid
-are clamped to its ends, so tails beyond \code{min(tau)} and \code{max(tau)} are not extrapolated:
-use a grid that covers the tails of interest. Because the star variables enter contemporaneously,
+are extrapolated by default (\code{tails = "exponential"}): beyond the first (last) two grid levels the
+conditional quantile of the equation, at the current state, is extended log-linearly in \eqn{u}
+(\eqn{1-u}), which gives exponential tails like those of the asymmetric Laplace and avoids truncating
+the simulated distribution at \code{min(tau)} and \code{max(tau)}. \code{tails = "clamp"} holds the
+coefficients at the ends of the grid instead (no draw goes beyond them). Because the star variables enter contemporaneously,
 every step solves \eqn{G(u) y_t = \sum_p H_p(u) y_{t-p} + c(u)} for the whole world.
 
 Two scenario types are available. \code{type = "quantile"} fixes the quantile level of the equation of

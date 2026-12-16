@@ -39,14 +39,14 @@ static inline double unif01(std::mt19937_64& g){ return (g() >> 11) * (1.0/90071
 
 struct SimWorker : public RcppParallel::Worker {
   const std::vector<CountryBlock>& C; const vec& grid; const mat& init; const int K, p, H, R, S;
-  const double t0; const int shock; const vec& theta; const int type; const uvec& periods; const uvec& resp;
+  const double t0; const int shock; const vec& theta; const int type; const uvec& periods; const uvec& resp; const bool tails;
   const std::vector<unsigned long long>& seeds;
   cube& out;  // nresp x (H) x (nscen+1) x (S*R) stored as cube (nresp*H) x (nscen+1) x (S*R)
   SimWorker(const std::vector<CountryBlock>& C_, const vec& grid_, const mat& init_, int K_, int p_, int H_, int R_, int S_,
-            double t0_, int shock_, const vec& theta_, int type_, const uvec& periods_, const uvec& resp_,
+            double t0_, int shock_, const vec& theta_, int type_, const uvec& periods_, const uvec& resp_, bool tails_,
             const std::vector<unsigned long long>& seeds_, cube& out_)
     : C(C_), grid(grid_), init(init_), K(K_), p(p_), H(H_), R(R_), S(S_), t0(t0_), shock(shock_), theta(theta_),
-      type(type_), periods(periods_), resp(resp_), seeds(seeds_), out(out_) {}
+      type(type_), periods(periods_), resp(resp_), tails(tails_), seeds(seeds_), out(out_) {}
 
   void operator()(std::size_t begin, std::size_t end){
     const int Ng = grid.n_elem, nsc = theta.n_elem;
@@ -95,8 +95,14 @@ struct SimWorker : public RcppParallel::Worker {
               const double uk = (sc > 0 && shock_now && type == 0 && k == shock) ? theta(sc - 1) : u(k);
               int g = 0; double w = 0.0;
               if(Ng == 1){ g = 0; w = 0.0; }
-              else if(uk <= grid(0)){ g = 0; w = 0.0; }
-              else if(uk >= grid(Ng - 1)){ g = Ng - 2; w = 1.0; }
+              else if(uk <= grid(0)){
+                // lower tail: clamp, or log-linear (exponential-tail) extrapolation of the conditional quantile
+                g = 0; w = tails ? std::log(std::max(uk, 1e-12)/grid(0))/std::log(grid(1)/grid(0)) : 0.0;
+              }
+              else if(uk >= grid(Ng - 1)){
+                g = Ng - 2;
+                w = tails ? 1.0 + std::log((1 - grid(Ng - 1))/std::max(1 - uk, 1e-12))/std::log((1 - grid(Ng - 2))/(1 - grid(Ng - 1))) : 1.0;
+              }
               else { while(g < Ng - 2 && uk >= grid(g + 1)) g++; w = (uk - grid(g))/(grid(g + 1) - grid(g)); }
               gl(k) = g; gh(k) = (Ng == 1) ? 0 : g + 1; wl(k) = w;
             }
@@ -105,7 +111,7 @@ struct SimWorker : public RcppParallel::Worker {
             for(int k = 0; k < K; k++){
               const double w = wl(k);
               const double a = dot_raw(Ht.slice(gl(k)).colptr(k), lv, K*p);
-              const double b = (w > 0) ? dot_raw(Ht.slice(gh(k)).colptr(k), lv, K*p) : 0.0;
+              const double b = (w != 0) ? dot_raw(Ht.slice(gh(k)).colptr(k), lv, K*p) : 0.0;
               rhs(k) = (1 - w)*(a + c0(k, gl(k)) + ctr(k, gl(k))*(t0 + h)) + w*(b + c0(k, gh(k)) + ctr(k, gh(k))*(t0 + h));
               diag(k) = (1 - w)*Gt.slice(gl(k))(k, k) + w*Gt.slice(gh(k))(k, k);
             }
@@ -121,7 +127,7 @@ struct SimWorker : public RcppParallel::Worker {
                 const double w = wl(k);
                 const double old = yp[k];
                 double gy = (1 - w)*dot_raw(Gt.slice(gl(k)).colptr(k), yp, K);
-                if(w > 0) gy += w*dot_raw(Gt.slice(gh(k)).colptr(k), yp, K);
+                if(w != 0) gy += w*dot_raw(Gt.slice(gh(k)).colptr(k), yp, K);
                 gy -= diag(k)*old;
                 const double nv = (rhs(k) - gy)/diag(k);
                 yp[k] = nv;
@@ -154,7 +160,7 @@ struct SimWorker : public RcppParallel::Worker {
 arma::cube qsim_cpp(const Rcpp::List& countries, const arma::vec& grid, const arma::mat& init, const int plag,
                     const int nhor, const int paths, const int ndraws, const double t0, const int shock,
                     const arma::vec& theta, const int type, const arma::uvec& periods, const arma::uvec& resp,
-                    const Rcpp::NumericVector& seeds, const int ncores = 1){
+                    const Rcpp::NumericVector& seeds, const int ncores = 1, const bool tails = true){
   const int K = init.n_rows;
   std::vector<CountryBlock> C(countries.size());
   for(int i = 0; i < countries.size(); i++){
@@ -174,7 +180,7 @@ arma::cube qsim_cpp(const Rcpp::List& countries, const arma::vec& grid, const ar
   std::vector<unsigned long long> sd(ndraws);
   for(int s = 0; s < ndraws; s++) sd[s] = (unsigned long long)seeds[s];
   cube out(resp.n_elem*nhor, theta.n_elem + 1, (uword)ndraws*paths, fill::zeros);
-  SimWorker w(C, grid, init, K, plag, nhor, paths, ndraws, t0, shock, theta, type, periods, resp, sd, out);
+  SimWorker w(C, grid, init, K, plag, nhor, paths, ndraws, t0, shock, theta, type, periods, resp, tails, sd, out);
   RcppParallel::parallelFor(0, ndraws, w, 1, ncores);
   return out;
 }

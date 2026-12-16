@@ -39,6 +39,12 @@ girf_draws <- function(A_large, S_large, Ginv_large, plag, nhor, shocks, scale, 
     .Call(`_QBGVAR_girf_draws`, A_large, S_large, Ginv_large, plag, nhor, shocks, scale, ncores)
 }
 
+#' @name gfevd_tv
+#' @noRd
+gfevd_tv <- function(A_large, Ginv_large, S_t, plag, n_ahead, ncores = 1L) {
+    .Call(`_QBGVAR_gfevd_tv`, A_large, Ginv_large, S_t, plag, n_ahead, ncores)
+}
+
 #' @name gvar_stacking
 #' @noRd
 gvar_stacking <- function(xglobal, plag, globalpost, draws, thin, trend, eigen, verbose, ncores = 1L) {
@@ -65,8 +71,8 @@ compute_irf <- function(A_large, S_large, Ginv_large, type, nhor, thindraws, sho
 
 #' @name qsim_cpp
 #' @noRd
-qsim_cpp <- function(countries, grid, init, plag, nhor, paths, ndraws, t0, shock, theta, type, periods, resp, seeds, ncores = 1L) {
-    .Call(`_QBGVAR_qsim_cpp`, countries, grid, init, plag, nhor, paths, ndraws, t0, shock, theta, type, periods, resp, seeds, ncores)
+qsim_cpp <- function(countries, grid, init, plag, nhor, paths, ndraws, t0, shock, theta, type, periods, resp, seeds, ncores = 1L, tails = TRUE) {
+    .Call(`_QBGVAR_qsim_cpp`, countries, grid, init, plag, nhor, paths, ndraws, t0, shock, theta, type, periods, resp, seeds, ncores, tails)
 }
 
 #' @name qb_reduced_form
