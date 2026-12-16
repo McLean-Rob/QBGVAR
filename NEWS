@@ -1,4 +1,7 @@
 QBGVAR 0.0.0.9000 (development)
+- New qforecast(): predictive distributions of selected variables from every origin and horizon, simulated with the global quantile system (no Gaussian innovations), with in-sample PITs and the Gaussian predictive distribution of the mean BGVAR for comparison.
+- New density_fit(): Azzalini-Capitanio skewed t fitted to the predictive quantiles of each origin (Adrian, Boyarchenko and Giannone, 2019), with GaR, expected shortfall, expected longrise, downside and upside relative entropy and PITs. Skewed t density, distribution and quantile functions in C++.
+- New pit_test() (Rossi-Sekhposyan KS and CvM uniformity tests; block bootstrap for h > 1), plot_density3d() and plot_density_date().
 - New connectedness_dynamic(): time-varying Diebold-Yilmaz connectedness (total, TO, FROM, NET and pairwise) for the mean model with stochastic volatility (period covariances, no re-estimation; C++ gfevd_tv) and for the quantile models on rolling windows (re-estimated in parallel over countries and quantiles).
 - New net_pairwise(), plot() method for dynamic connectedness (ggplot2: total, NET, TO, FROM by unit, mean vs quantiles) and chord_connectedness() (circlize) for net pairwise spillovers.
 - qsimulate() gains tails = "exponential" (default): quantile levels outside the estimated grid are extrapolated log-linearly (exponential tails) instead of being clamped, so the simulated distribution is no longer truncated at min(tau) and max(tau). tails = "clamp" keeps the previous behaviour.

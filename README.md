@@ -12,8 +12,10 @@ Investment-at-Risk analysis. It is under active development (phase 3 of the plan
 | 2 | Bayesian quantile sampler (ALD, Horseshoe prior), parallel by country and quantile, R-hat/ESS stopping | done |
 | 3a | Global system per quantile, fixed-quantile GIRF, quantile GFEVD and Diebold-Yilmaz connectedness | done |
 | 3b | Distributional responses by simulation, quantile-on-quantile surfaces | done |
-| 3c | Dynamic connectedness (TO/FROM/NET over time), tail extrapolation in simulation | in review |
-| 4 | Conformal calibration, quantile tests, ggplot2 graphics, Excel export | planned |
+| 3c | Dynamic connectedness (TO/FROM/NET over time), tail extrapolation in simulation | done |
+| 4a | Growth-at-Risk densities (skewed t), expected shortfall/longrise, entropy, PIT tests, 3D figure | in review |
+| 4b | GIRF and fan-chart graphics with bands, Excel export | planned |
+| 4c | Conformal calibration, generalized Bayes bands, quantile backtests | planned |
 | 5 | Vignette, R Journal article, CRAN | planned |
 
 ## Quick start
@@ -55,6 +57,20 @@ scenarios share the same random numbers, so their difference isolates the scenar
 (`dev/benchmark_simulation.R`). Quantile levels drawn outside the estimated grid are extrapolated with
 exponential tails (`tails = "exponential"`), so the simulated distribution is not truncated at the
 ends of the grid.
+
+### Growth-at-Risk densities
+
+```r
+fc <- qforecast(model, variables = c("US.y", "EA.y"), horizons = c(1, 4))  # every origin
+dens <- density_fit(fc)          # skewed t per origin: GaR, ES, LR, entropy, PIT
+head(as.data.frame(dens))
+pit_test(dens, horizon = 1, variable = "US.y")   # Rossi-Sekhposyan (in sample)
+plot_density3d(dens, "US.y", horizon = 1)        # ABG-style 3D figure
+plot_density_date(dens, "2008.75", "US.y", 1)    # one date vs unconditional and mean BGVAR
+```
+
+The predictive quantiles come from simulating the whole global system from each date, so they include
+spillovers and the propagation over the horizon. Use growth rates, as Adrian et al. (2019) do.
 
 ### Dynamic connectedness
 
