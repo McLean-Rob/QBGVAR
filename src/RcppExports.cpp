@@ -183,6 +183,31 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// qsim_cpp
+arma::cube qsim_cpp(const Rcpp::List& countries, const arma::vec& grid, const arma::mat& init, const int plag, const int nhor, const int paths, const int ndraws, const double t0, const int shock, const arma::vec& theta, const int type, const arma::uvec& periods, const arma::uvec& resp, const Rcpp::NumericVector& seeds, const int ncores);
+RcppExport SEXP _QBGVAR_qsim_cpp(SEXP countriesSEXP, SEXP gridSEXP, SEXP initSEXP, SEXP plagSEXP, SEXP nhorSEXP, SEXP pathsSEXP, SEXP ndrawsSEXP, SEXP t0SEXP, SEXP shockSEXP, SEXP thetaSEXP, SEXP typeSEXP, SEXP periodsSEXP, SEXP respSEXP, SEXP seedsSEXP, SEXP ncoresSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type countries(countriesSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type grid(gridSEXP);
+    Rcpp::traits::input_parameter< const arma::mat& >::type init(initSEXP);
+    Rcpp::traits::input_parameter< const int >::type plag(plagSEXP);
+    Rcpp::traits::input_parameter< const int >::type nhor(nhorSEXP);
+    Rcpp::traits::input_parameter< const int >::type paths(pathsSEXP);
+    Rcpp::traits::input_parameter< const int >::type ndraws(ndrawsSEXP);
+    Rcpp::traits::input_parameter< const double >::type t0(t0SEXP);
+    Rcpp::traits::input_parameter< const int >::type shock(shockSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type theta(thetaSEXP);
+    Rcpp::traits::input_parameter< const int >::type type(typeSEXP);
+    Rcpp::traits::input_parameter< const arma::uvec& >::type periods(periodsSEXP);
+    Rcpp::traits::input_parameter< const arma::uvec& >::type resp(respSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::NumericVector& >::type seeds(seedsSEXP);
+    Rcpp::traits::input_parameter< const int >::type ncores(ncoresSEXP);
+    rcpp_result_gen = Rcpp::wrap(qsim_cpp(countries, grid, init, plag, nhor, paths, ndraws, t0, shock, theta, type, periods, resp, seeds, ncores));
+    return rcpp_result_gen;
+END_RCPP
+}
 // qb_reduced_form
 Rcpp::List qb_reduced_form(const arma::mat& Y, const arma::mat& X, const arma::cube& B, const arma::cube& L);
 RcppExport SEXP _QBGVAR_qb_reduced_form(SEXP YSEXP, SEXP XSEXP, SEXP BSEXP, SEXP LSEXP) {
@@ -209,6 +234,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_QBGVAR_globalLik", (DL_FUNC) &_QBGVAR_globalLik, 6},
     {"_QBGVAR_dmvnrm_arma_fast", (DL_FUNC) &_QBGVAR_dmvnrm_arma_fast, 4},
     {"_QBGVAR_compute_irf", (DL_FUNC) &_QBGVAR_compute_irf, 9},
+    {"_QBGVAR_qsim_cpp", (DL_FUNC) &_QBGVAR_qsim_cpp, 15},
     {"_QBGVAR_qb_reduced_form", (DL_FUNC) &_QBGVAR_qb_reduced_form, 4},
     {NULL, NULL, 0}
 };

@@ -63,6 +63,12 @@ compute_irf <- function(A_large, S_large, Ginv_large, type, nhor, thindraws, sho
     .Call(`_QBGVAR_compute_irf`, A_large, S_large, Ginv_large, type, nhor, thindraws, shocklist_in, save_rot, verbose)
 }
 
+#' @name qsim_cpp
+#' @noRd
+qsim_cpp <- function(countries, grid, init, plag, nhor, paths, ndraws, t0, shock, theta, type, periods, resp, seeds, ncores = 1L) {
+    .Call(`_QBGVAR_qsim_cpp`, countries, grid, init, plag, nhor, paths, ndraws, t0, shock, theta, type, periods, resp, seeds, ncores)
+}
+
 #' @name qb_reduced_form
 #' @noRd
 qb_reduced_form <- function(Y, X, B, L) {
