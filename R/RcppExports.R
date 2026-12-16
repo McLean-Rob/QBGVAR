@@ -81,3 +81,21 @@ qb_reduced_form <- function(Y, X, B, L) {
     .Call(`_QBGVAR_qb_reduced_form`, Y, X, B, L)
 }
 
+#' @name skewt_cpp
+#' @noRd
+dskewt_cpp <- function(x, mu, sigma, alpha, nu) {
+    .Call(`_QBGVAR_dskewt_cpp`, x, mu, sigma, alpha, nu)
+}
+
+#' @name skewt_cpp
+#' @noRd
+pskewt_cpp <- function(x, mu, sigma, alpha, nu, n = 2001L) {
+    .Call(`_QBGVAR_pskewt_cpp`, x, mu, sigma, alpha, nu, n)
+}
+
+#' @name skewt_cpp
+#' @noRd
+qskewt_cpp <- function(p, mu, sigma, alpha, nu, n = 2001L) {
+    .Call(`_QBGVAR_qskewt_cpp`, p, mu, sigma, alpha, nu, n)
+}
+
