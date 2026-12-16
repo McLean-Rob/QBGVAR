@@ -1,5 +1,5 @@
 #' @export
-"irf" <- function(x, n.ahead=24, shockinfo=NULL, quantiles=NULL, expert=NULL, verbose=TRUE){
+"irf" <- function(x, n.ahead=24, shockinfo=NULL, quantiles=NULL, expert=NULL, verbose=TRUE, ...){
   UseMethod("irf", x)
 }
 
@@ -8,7 +8,7 @@
 #' @description This function calculates three alternative ways of dynamic responses, namely generalized impulse response functions (GIRFs) as in Pesaran and Shin (1998), orthogonalized impulse response functions using a Cholesky decomposition and finally impulse response functions given a set of user-specified sign restrictions.
 #' @export
 #' @usage irf(x, n.ahead=24, shockinfo=NULL, quantiles=NULL, 
-#'     expert=NULL, verbose=TRUE)
+#'     expert=NULL, verbose=TRUE, ...)
 #' @param x Object of class \code{bgvar}.
 #' @param n.ahead Forecasting horizon.
 #' @param shockinfo Dataframe with additional information about the nature of shocks. Depending on the \code{ident} argument, the dataframe has to be specified differently. In order to get a dummy version for each identification scheme use \code{\link{get_shockinfo}}.
@@ -21,6 +21,7 @@
 #' \item{\code{cores}}{ Numeric specifying the number of cores which should be used, also \code{all} and \code{half} is possible. By default only one core is used.}
 #' }
 #' @param verbose If set to \code{FALSE} it suppresses printing messages to the console.
+#' @param ... Additional arguments passed to methods (e.g. \code{tau} for \code{qbgvar} objects).
 #' @return Returns a list of class \code{bgvar.irf} with the following elements: \describe{
 #' \item{\code{posterior}}{ Four-dimensional array (K times n.ahead times number of shocks times Q) that contains Q quantiles of the posterior distribution of the impulse response functions.}
 #' \item{\code{shockinfo}}{ Dataframe with details on identification specification.}
@@ -92,7 +93,7 @@
 #' @importFrom abind adrop abind
 #' @importFrom stochvol sv_normal sv_beta sv_gamma
 #' @importFrom RcppParallel RcppParallelLibs setThreadOptions defaultNumThreads
-irf.bgvar <- function(x,n.ahead=24,shockinfo=NULL,quantiles=NULL,expert=NULL,verbose=TRUE){
+irf.bgvar <- function(x,n.ahead=24,shockinfo=NULL,quantiles=NULL,expert=NULL,verbose=TRUE,...){
   start.irf <- Sys.time()
   if(!.is_integer_count(n.ahead, minimum=1)){
     stop("'n.ahead' must be a finite positive integer.")

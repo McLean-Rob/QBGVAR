@@ -6,7 +6,7 @@
 \title{Impulse Response Function}
 \usage{
 irf(x, n.ahead=24, shockinfo=NULL, quantiles=NULL, 
-    expert=NULL, verbose=TRUE)
+    expert=NULL, verbose=TRUE, ...)
 }
 \arguments{
 \item{x}{Object of class \code{bgvar}.}
@@ -26,6 +26,8 @@ irf(x, n.ahead=24, shockinfo=NULL, quantiles=NULL,
 }}
 
 \item{verbose}{If set to \code{FALSE} it suppresses printing messages to the console.}
+
+\item{...}{Additional arguments passed to methods (e.g. \code{tau} for \code{qbgvar} objects).}
 }
 \value{
 Returns a list of class \code{bgvar.irf} with the following elements: \describe{

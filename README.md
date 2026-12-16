@@ -2,15 +2,16 @@
 
 QBGVAR estimates Bayesian Global VARs at the mean and at the quantiles of the
 conditional distribution, for multicountry Growth-at-Risk, Inflation-at-Risk and
-Investment-at-Risk analysis. It is under active development (phase 2 of the plan).
+Investment-at-Risk analysis. It is under active development (phase 3 of the plan).
 
 ## Status
 
 | Phase | Content | State |
 |---|---|---|
 | 1 | Fork of BGVAR 2.7.0, bug fixes, faster global stacking, non-regression tests, CI | done |
-| 2 | Bayesian quantile sampler (ALD, Horseshoe prior), parallel by country and quantile, R-hat/ESS stopping | in review |
-| 3 | Global system per quantile, fixed-quantile IRF, distributional responses, quantile GFEVD and connectedness | planned |
+| 2 | Bayesian quantile sampler (ALD, Horseshoe prior), parallel by country and quantile, R-hat/ESS stopping | done |
+| 3a | Global system per quantile, fixed-quantile GIRF, quantile GFEVD and Diebold-Yilmaz connectedness | in review |
+| 3b | Distributional responses by simulation, quantile-on-quantile surfaces, dynamic connectedness | planned |
 | 4 | Conformal calibration, quantile tests, ggplot2 graphics, Excel export | planned |
 | 5 | Vignette, R Journal article, CRAN | planned |
 
@@ -26,6 +27,14 @@ model <- qbgvar(Data = testdata, W = W.test, plag = 1,
 model                 # summary and convergence
 head(coef(model))     # posterior medians in long format
 model$diagnostics     # R-hat, ESS and draws per country, quantile and equation
+
+model <- qbgvar_global(model, draws = 1000)           # global system per quantile
+shock <- get_shockinfo("girf"); shock$shock <- "US.stir"
+responses <- irf(model, n.ahead = 12, shockinfo = shock)  # mean and every quantile
+head(as.data.frame(responses))                        # long format: model, tau, response, horizon, stat
+fevd <- gfevd(model, n.ahead = 12)                    # normalized GFEVD per model
+spill <- connectedness(fevd, by = "country")          # Diebold-Yilmaz tables per quantile
+spill$tables$q0.05                                    # pairwise, FROM, TO, NET; attr "total"
 ```
 
 `qbgvar()` estimates the mean model with `bgvar()` and, with the same data, weights and lags, a

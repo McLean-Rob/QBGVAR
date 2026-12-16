@@ -81,6 +81,40 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// gfevd_running
+Rcpp::List gfevd_running(const arma::cube& A_large, const arma::cube& S_large, const arma::cube& Ginv_large, const int plag, const int n_ahead, const int ncores);
+RcppExport SEXP _QBGVAR_gfevd_running(SEXP A_largeSEXP, SEXP S_largeSEXP, SEXP Ginv_largeSEXP, SEXP plagSEXP, SEXP n_aheadSEXP, SEXP ncoresSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const arma::cube& >::type A_large(A_largeSEXP);
+    Rcpp::traits::input_parameter< const arma::cube& >::type S_large(S_largeSEXP);
+    Rcpp::traits::input_parameter< const arma::cube& >::type Ginv_large(Ginv_largeSEXP);
+    Rcpp::traits::input_parameter< const int >::type plag(plagSEXP);
+    Rcpp::traits::input_parameter< const int >::type n_ahead(n_aheadSEXP);
+    Rcpp::traits::input_parameter< const int >::type ncores(ncoresSEXP);
+    rcpp_result_gen = Rcpp::wrap(gfevd_running(A_large, S_large, Ginv_large, plag, n_ahead, ncores));
+    return rcpp_result_gen;
+END_RCPP
+}
+// girf_draws
+Rcpp::List girf_draws(const arma::cube& A_large, const arma::cube& S_large, const arma::cube& Ginv_large, const int plag, const int nhor, const arma::uvec& shocks, const arma::vec& scale, const int ncores);
+RcppExport SEXP _QBGVAR_girf_draws(SEXP A_largeSEXP, SEXP S_largeSEXP, SEXP Ginv_largeSEXP, SEXP plagSEXP, SEXP nhorSEXP, SEXP shocksSEXP, SEXP scaleSEXP, SEXP ncoresSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const arma::cube& >::type A_large(A_largeSEXP);
+    Rcpp::traits::input_parameter< const arma::cube& >::type S_large(S_largeSEXP);
+    Rcpp::traits::input_parameter< const arma::cube& >::type Ginv_large(Ginv_largeSEXP);
+    Rcpp::traits::input_parameter< const int >::type plag(plagSEXP);
+    Rcpp::traits::input_parameter< const int >::type nhor(nhorSEXP);
+    Rcpp::traits::input_parameter< const arma::uvec& >::type shocks(shocksSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type scale(scaleSEXP);
+    Rcpp::traits::input_parameter< const int >::type ncores(ncoresSEXP);
+    rcpp_result_gen = Rcpp::wrap(girf_draws(A_large, S_large, Ginv_large, plag, nhor, shocks, scale, ncores));
+    return rcpp_result_gen;
+END_RCPP
+}
 // gvar_stacking
 List gvar_stacking(const arma::mat xglobal, const int plag, const Rcpp::List globalpost, const int draws, const int thin, const bool trend, const bool eigen, const bool verbose, const int ncores);
 RcppExport SEXP _QBGVAR_gvar_stacking(SEXP xglobalSEXP, SEXP plagSEXP, SEXP globalpostSEXP, SEXP drawsSEXP, SEXP thinSEXP, SEXP trendSEXP, SEXP eigenSEXP, SEXP verboseSEXP, SEXP ncoresSEXP) {
@@ -149,16 +183,33 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// qb_reduced_form
+Rcpp::List qb_reduced_form(const arma::mat& Y, const arma::mat& X, const arma::cube& B, const arma::cube& L);
+RcppExport SEXP _QBGVAR_qb_reduced_form(SEXP YSEXP, SEXP XSEXP, SEXP BSEXP, SEXP LSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const arma::mat& >::type Y(YSEXP);
+    Rcpp::traits::input_parameter< const arma::mat& >::type X(XSEXP);
+    Rcpp::traits::input_parameter< const arma::cube& >::type B(BSEXP);
+    Rcpp::traits::input_parameter< const arma::cube& >::type L(LSEXP);
+    rcpp_result_gen = Rcpp::wrap(qb_reduced_form(Y, X, B, L));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_QBGVAR_BVAR_linear", (DL_FUNC) &_QBGVAR_BVAR_linear, 13},
     {"_QBGVAR_bqr_sampler", (DL_FUNC) &_QBGVAR_bqr_sampler, 13},
     {"_QBGVAR_diag_rhat_ess", (DL_FUNC) &_QBGVAR_diag_rhat_ess, 1},
     {"_QBGVAR_do_rgig1", (DL_FUNC) &_QBGVAR_do_rgig1, 3},
+    {"_QBGVAR_gfevd_running", (DL_FUNC) &_QBGVAR_gfevd_running, 6},
+    {"_QBGVAR_girf_draws", (DL_FUNC) &_QBGVAR_girf_draws, 8},
     {"_QBGVAR_gvar_stacking", (DL_FUNC) &_QBGVAR_gvar_stacking, 9},
     {"_QBGVAR_globalLik", (DL_FUNC) &_QBGVAR_globalLik, 6},
     {"_QBGVAR_dmvnrm_arma_fast", (DL_FUNC) &_QBGVAR_dmvnrm_arma_fast, 4},
     {"_QBGVAR_compute_irf", (DL_FUNC) &_QBGVAR_compute_irf, 9},
+    {"_QBGVAR_qb_reduced_form", (DL_FUNC) &_QBGVAR_qb_reduced_form, 4},
     {NULL, NULL, 0}
 };
 

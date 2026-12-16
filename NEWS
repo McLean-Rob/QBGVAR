@@ -1,4 +1,7 @@
 QBGVAR 0.0.0.9000 (development)
+- New qbgvar_global(): stacks the country quantile models into one global system per quantile (reduced form of the recursive country models, same link matrices as bgvar()).
+- irf() and gfevd() methods for qbgvar objects return the mean model and every quantile together, with long-format data frames; new connectedness() for Diebold-Yilmaz spillover tables (pairwise, TO, FROM, NET, total) by variable or country.
+- The irf() and gfevd() generics gain '...'.
 - New qbgvar(): Bayesian quantile regression country models (ALD, Kozumi-Kobayashi Gibbs, Horseshoe prior, recursive structure) for a grid of quantiles, run in parallel over country, quantile and chain with reproducible streams; convergence-based stopping (rank-normalized R-hat, ESS); coef() in long format.
 - bgvar(verbose = FALSE) no longer prints the estimation header.
 - Forked from BGVAR 2.7.0 (GPL-3). See README for the list of changes.
