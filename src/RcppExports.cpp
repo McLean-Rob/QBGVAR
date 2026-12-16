@@ -34,6 +34,40 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// bqr_sampler
+List bqr_sampler(const arma::vec& y, const arma::mat& X, const double tau, const int draws, const int burnin, const int thin, const int prior, const arma::vec& prior_mean, const arma::vec& prior_var, const arma::uvec& shrink, const double a_sigma, const double b_sigma, Rcpp::Nullable<Rcpp::List> init);
+RcppExport SEXP _QBGVAR_bqr_sampler(SEXP ySEXP, SEXP XSEXP, SEXP tauSEXP, SEXP drawsSEXP, SEXP burninSEXP, SEXP thinSEXP, SEXP priorSEXP, SEXP prior_meanSEXP, SEXP prior_varSEXP, SEXP shrinkSEXP, SEXP a_sigmaSEXP, SEXP b_sigmaSEXP, SEXP initSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const arma::vec& >::type y(ySEXP);
+    Rcpp::traits::input_parameter< const arma::mat& >::type X(XSEXP);
+    Rcpp::traits::input_parameter< const double >::type tau(tauSEXP);
+    Rcpp::traits::input_parameter< const int >::type draws(drawsSEXP);
+    Rcpp::traits::input_parameter< const int >::type burnin(burninSEXP);
+    Rcpp::traits::input_parameter< const int >::type thin(thinSEXP);
+    Rcpp::traits::input_parameter< const int >::type prior(priorSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type prior_mean(prior_meanSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type prior_var(prior_varSEXP);
+    Rcpp::traits::input_parameter< const arma::uvec& >::type shrink(shrinkSEXP);
+    Rcpp::traits::input_parameter< const double >::type a_sigma(a_sigmaSEXP);
+    Rcpp::traits::input_parameter< const double >::type b_sigma(b_sigmaSEXP);
+    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::List> >::type init(initSEXP);
+    rcpp_result_gen = Rcpp::wrap(bqr_sampler(y, X, tau, draws, burnin, thin, prior, prior_mean, prior_var, shrink, a_sigma, b_sigma, init));
+    return rcpp_result_gen;
+END_RCPP
+}
+// diag_rhat_ess
+Rcpp::List diag_rhat_ess(const arma::cube& draws);
+RcppExport SEXP _QBGVAR_diag_rhat_ess(SEXP drawsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const arma::cube& >::type draws(drawsSEXP);
+    rcpp_result_gen = Rcpp::wrap(diag_rhat_ess(draws));
+    return rcpp_result_gen;
+END_RCPP
+}
 // do_rgig1
 double do_rgig1(double lambda, double chi, double psi);
 RcppExport SEXP _QBGVAR_do_rgig1(SEXP lambdaSEXP, SEXP chiSEXP, SEXP psiSEXP) {
@@ -118,6 +152,8 @@ END_RCPP
 
 static const R_CallMethodDef CallEntries[] = {
     {"_QBGVAR_BVAR_linear", (DL_FUNC) &_QBGVAR_BVAR_linear, 13},
+    {"_QBGVAR_bqr_sampler", (DL_FUNC) &_QBGVAR_bqr_sampler, 13},
+    {"_QBGVAR_diag_rhat_ess", (DL_FUNC) &_QBGVAR_diag_rhat_ess, 1},
     {"_QBGVAR_do_rgig1", (DL_FUNC) &_QBGVAR_do_rgig1, 3},
     {"_QBGVAR_gvar_stacking", (DL_FUNC) &_QBGVAR_gvar_stacking, 9},
     {"_QBGVAR_globalLik", (DL_FUNC) &_QBGVAR_globalLik, 6},

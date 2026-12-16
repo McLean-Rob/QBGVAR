@@ -1,4 +1,6 @@
 QBGVAR 0.0.0.9000 (development)
+- New qbgvar(): Bayesian quantile regression country models (ALD, Kozumi-Kobayashi Gibbs, Horseshoe prior, recursive structure) for a grid of quantiles, run in parallel over country, quantile and chain with reproducible streams; convergence-based stopping (rank-normalized R-hat, ESS); coef() in long format.
+- bgvar(verbose = FALSE) no longer prints the estimation header.
 - Forked from BGVAR 2.7.0 (GPL-3). See README for the list of changes.
 - Fixed gfevd(running=FALSE): it failed, and its high84 band used the 16th percentile.
 - Faster global stacking (stores converted once, eigenvalues only, parallel over draws); bit-identical results.

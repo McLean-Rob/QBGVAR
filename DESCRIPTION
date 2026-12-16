@@ -29,7 +29,7 @@ SystemRequirements: GNU make
 Imports: abind, bayesm, coda, GIGrvg, graphics, knitr, MASS, Matrix,
         methods, parallel, Rcpp (>= 1.0.3), RcppParallel, readxl,
         stats, stochvol (>= 3.0.3), utils, xts, zoo
-Suggests: testthat (>= 3.2.0)
+Suggests: posterior, quantreg, testthat (>= 3.2.0)
 LinkingTo: Rcpp, RcppArmadillo, RcppProgress, RcppParallel, stochvol,
         GIGrvg
 LazyData: true
