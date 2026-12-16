@@ -239,6 +239,53 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// dskewt_cpp
+arma::vec dskewt_cpp(const arma::vec& x, double mu, double sigma, double alpha, double nu);
+RcppExport SEXP _QBGVAR_dskewt_cpp(SEXP xSEXP, SEXP muSEXP, SEXP sigmaSEXP, SEXP alphaSEXP, SEXP nuSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const arma::vec& >::type x(xSEXP);
+    Rcpp::traits::input_parameter< double >::type mu(muSEXP);
+    Rcpp::traits::input_parameter< double >::type sigma(sigmaSEXP);
+    Rcpp::traits::input_parameter< double >::type alpha(alphaSEXP);
+    Rcpp::traits::input_parameter< double >::type nu(nuSEXP);
+    rcpp_result_gen = Rcpp::wrap(dskewt_cpp(x, mu, sigma, alpha, nu));
+    return rcpp_result_gen;
+END_RCPP
+}
+// pskewt_cpp
+arma::vec pskewt_cpp(const arma::vec& x, double mu, double sigma, double alpha, double nu, int n);
+RcppExport SEXP _QBGVAR_pskewt_cpp(SEXP xSEXP, SEXP muSEXP, SEXP sigmaSEXP, SEXP alphaSEXP, SEXP nuSEXP, SEXP nSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const arma::vec& >::type x(xSEXP);
+    Rcpp::traits::input_parameter< double >::type mu(muSEXP);
+    Rcpp::traits::input_parameter< double >::type sigma(sigmaSEXP);
+    Rcpp::traits::input_parameter< double >::type alpha(alphaSEXP);
+    Rcpp::traits::input_parameter< double >::type nu(nuSEXP);
+    Rcpp::traits::input_parameter< int >::type n(nSEXP);
+    rcpp_result_gen = Rcpp::wrap(pskewt_cpp(x, mu, sigma, alpha, nu, n));
+    return rcpp_result_gen;
+END_RCPP
+}
+// qskewt_cpp
+arma::vec qskewt_cpp(const arma::vec& p, double mu, double sigma, double alpha, double nu, int n);
+RcppExport SEXP _QBGVAR_qskewt_cpp(SEXP pSEXP, SEXP muSEXP, SEXP sigmaSEXP, SEXP alphaSEXP, SEXP nuSEXP, SEXP nSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const arma::vec& >::type p(pSEXP);
+    Rcpp::traits::input_parameter< double >::type mu(muSEXP);
+    Rcpp::traits::input_parameter< double >::type sigma(sigmaSEXP);
+    Rcpp::traits::input_parameter< double >::type alpha(alphaSEXP);
+    Rcpp::traits::input_parameter< double >::type nu(nuSEXP);
+    Rcpp::traits::input_parameter< int >::type n(nSEXP);
+    rcpp_result_gen = Rcpp::wrap(qskewt_cpp(p, mu, sigma, alpha, nu, n));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_QBGVAR_BVAR_linear", (DL_FUNC) &_QBGVAR_BVAR_linear, 13},
@@ -254,6 +301,9 @@ static const R_CallMethodDef CallEntries[] = {
     {"_QBGVAR_compute_irf", (DL_FUNC) &_QBGVAR_compute_irf, 9},
     {"_QBGVAR_qsim_cpp", (DL_FUNC) &_QBGVAR_qsim_cpp, 16},
     {"_QBGVAR_qb_reduced_form", (DL_FUNC) &_QBGVAR_qb_reduced_form, 4},
+    {"_QBGVAR_dskewt_cpp", (DL_FUNC) &_QBGVAR_dskewt_cpp, 5},
+    {"_QBGVAR_pskewt_cpp", (DL_FUNC) &_QBGVAR_pskewt_cpp, 6},
+    {"_QBGVAR_qskewt_cpp", (DL_FUNC) &_QBGVAR_qskewt_cpp, 6},
     {NULL, NULL, 0}
 };
 
