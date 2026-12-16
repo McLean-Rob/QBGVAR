@@ -377,7 +377,7 @@ plot_density3d <- function(x, variable = NULL, horizon = NULL, ngrid = 160, rela
   nt <- length(tt)
   yy <- -tt                                    # decreasing in time: early origins are further away
   o <- order(yy); yy <- yy[o]; zm <- t(z)[, o, drop = FALSE]     # ngrid x nt, both axes increasing
-  zmax <- max(zm); z0 <- -0.3 * zmax
+  zmax <- max(zm); z0 <- -0.12 * zmax
   op <- graphics::par(mar = c(1.5, 1, 0.5, 1), ...); on.exit(graphics::par(op))
   pm <- graphics::persp(yg, yy, matrix(z0, ngrid, nt), zlim = c(z0, zmax * 1.02), theta = theta, phi = phi,
                         border = NA, col = NA, box = FALSE, expand = 0.55, r = 4, d = 2)
@@ -386,7 +386,7 @@ plot_density3d <- function(x, variable = NULL, horizon = NULL, ngrid = 160, rela
     p1 <- tr(a1, b1, c1); p2 <- tr(a2, b2, c2); graphics::segments(p1$x, p1$y, p2$x, p2$y, ...)
   }
   grey <- "#D9D9D9"
-  zt <- pretty(c(0, zmax)); zt <- zt[zt <= zmax * 1.02]
+  zt <- pretty(c(0, zmax), 4); zt <- zt[zt <= zmax * 1.02]
   xt <- pretty(xlim); xt <- xt[xt >= xlim[1] & xt <= xlim[2]]
   ylo <- min(yy); yhi <- max(yy)
   # back wall (first origin) and right wall: grid lines; floor of the contour plane: value grid
@@ -400,7 +400,12 @@ plot_density3d <- function(x, variable = NULL, horizon = NULL, ngrid = 160, rela
   # contour lines on the lower plane, coloured by level
   if(contours){
     lev <- pretty(c(0, zmax), 10); lev <- lev[lev > 0 & lev < zmax]
-    cl <- grDevices::contourLines(yg, yy, zm, levels = lev)
+    # contours of the surface interpolated (cubic spline in time) to four points per period, so that
+    # the lines follow the densities between origins instead of stepping from one origin to the next
+    yf <- seq(min(yy), max(yy), length.out = 4 * nt - 3)
+    zf <- if(nt >= 3) pmax(t(apply(zm, 1, function(r) stats::splinefun(yy, r, method = "fmm")(yf))), 0) else zm
+    if(nt < 3) yf <- yy
+    cl <- grDevices::contourLines(yg, yf, zf, levels = lev)
     for(l in cl){
       p <- tr(l$x, l$y, rep(z0, length(l$x)))
       graphics::lines(p$x, p$y, col = pal[1 + floor(255 * l$level / zmax)], lwd = 0.7)
@@ -414,8 +419,8 @@ plot_density3d <- function(x, variable = NULL, horizon = NULL, ngrid = 160, rela
   cy <- cbind(yy[g$j], yy[g$j], yy[g$j + 1], yy[g$j + 1])
   cz <- cbind(zm[cbind(g$i, g$j)], zm[cbind(g$i + 1, g$j)], zm[cbind(g$i + 1, g$j + 1)], zm[cbind(g$i, g$j + 1)])
   v <- cbind(rowMeans(cx), rowMeans(cy), rowMeans(cz), 1) %*% pm
-  depth <- v[, 4]                                   # larger = closer to the viewer
-  ord <- order(depth)
+  depth <- v[, 4]                                   # larger = further from the viewer
+  ord <- order(depth, decreasing = TRUE)            # painter's algorithm: far facets first
   P <- tr(as.vector(t(cbind(cx, NA)[ord, ])), as.vector(t(cbind(cy, NA)[ord, ])), as.vector(t(cbind(cz, NA)[ord, ])))
   h <- pmax(cz[ord, 1], cz[ord, 2], cz[ord, 3], cz[ord, 4])
   ecol <- pal[1 + floor(255 * pmin(h / zmax, 1))]
@@ -434,6 +439,7 @@ plot_density3d <- function(x, variable = NULL, horizon = NULL, ngrid = 160, rela
   dlab <- if(inherits(dates, "Date")) format(dt, "%Y") else format(dt)
   tick(tr(xlim[1], -dtn, 0), tr(xlim[1] - dx, -dtn, 0), dlab, 2)
   seg3(xlim[1], ylo, z0, xlim[2], ylo, z0, lwd = 0.8)
+  seg3(c(xlim[1], xlim[2]), ylo, z0, c(xlim[1], xlim[2]), ylo, 0, lwd = 0.8)   # front corners: box closed
   tick(tr(xt, ylo, z0), tr(xt, ylo - dyy, z0), format(xt), 1)
   if(nzchar(xlab)){ p <- tr(mean(xlim), ylo - 4 * dyy, z0); graphics::text(p$x, p$y, xlab, cex = 0.85, xpd = NA) }
   if(!is.null(zlab)){ p <- tr(xlim[1] - 4 * dx, yhi, zmax / 2); graphics::text(p$x, p$y, zlab, srt = 90, cex = 0.85, xpd = NA) }
