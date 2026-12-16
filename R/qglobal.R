@@ -251,24 +251,7 @@ connectedness <- function(x, horizon = NULL, by = c("variable", "country"), vari
   tables <- lapply(x$fevd, function(a){
     H <- if(is.null(horizon)) dim(a)[3] else horizon
     if(H < 1 || H > dim(a)[3]) stop("'horizon' must be between 1 and ", dim(a)[3], ".")
-    th <- a[, , H]
-    if(!is.null(variables)){
-      if(any(!variables %in% rownames(th))) stop("Unknown variable(s) in 'variables'.")
-      th <- th[variables, variables, drop = FALSE]
-      th <- th / rowSums(th)
-    }
-    if(by == "country"){
-      cc <- sapply(strsplit(rownames(th), ".", fixed = TRUE), `[`, 1)
-      g <- factor(cc, levels = unique(cc))
-      summed <- t(rowsum(t(th), g))             # sum over shocks within country
-      th <- rowsum(summed, g) / as.vector(table(g))  # average over responses within country
-    }
-    th <- 100 * th
-    off <- th; diag(off) <- 0
-    FROM <- rowSums(off); TO <- colSums(off)
-    tab <- rbind(cbind(th, FROM = FROM), TO = c(TO, sum(TO)), NET = c(TO - FROM, NA))
-    attr(tab, "total") <- mean(FROM)
-    tab
+    .qb_spill_table(a[, , H], by, variables)
   })
   summ <- do.call(rbind, lapply(names(tables), function(nm){
     tab <- tables[[nm]]; n <- ncol(tab) - 1
@@ -323,3 +306,24 @@ print.qbgvar.gfevd <- function(x, ...){
 .qb_model_tau <- function(nm, mods) if(nm == "mean") NA_real_ else mods[[nm]]$args$tau
 
 .qb_tau_from_name <- function(nm) if(nm == "mean") NA_real_ else as.numeric(sub("^q", "", nm))
+
+# Diebold-Yilmaz table (percent) from one normalized GFEVD matrix (response x shock).
+.qb_spill_table <- function(th, by = "variable", variables = NULL){
+  if(!is.null(variables)){
+    if(any(!variables %in% rownames(th))) stop("Unknown variable(s) in 'variables'.")
+    th <- th[variables, variables, drop = FALSE]
+    th <- th / rowSums(th)
+  }
+  if(by == "country"){
+    cc <- sapply(strsplit(rownames(th), ".", fixed = TRUE), `[`, 1)
+    g <- factor(cc, levels = unique(cc))
+    summed <- t(rowsum(t(th), g))                  # sum over shocks within country
+    th <- rowsum(summed, g) / as.vector(table(g))  # average over responses within country
+  }
+  th <- 100 * th
+  off <- th; diag(off) <- 0
+  FROM <- rowSums(off); TO <- colSums(off)
+  tab <- rbind(cbind(th, FROM = FROM), TO = c(TO, sum(TO)), NET = c(TO - FROM, NA))
+  attr(tab, "total") <- mean(FROM)
+  tab
+}

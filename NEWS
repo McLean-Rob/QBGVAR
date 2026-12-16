@@ -1,4 +1,9 @@
 QBGVAR 0.0.0.9000 (development)
+- New connectedness_dynamic(): time-varying Diebold-Yilmaz connectedness (total, TO, FROM, NET and pairwise) for the mean model with stochastic volatility (period covariances, no re-estimation; C++ gfevd_tv) and for the quantile models on rolling windows (re-estimated in parallel over countries and quantiles).
+- New net_pairwise(), plot() method for dynamic connectedness (ggplot2: total, NET, TO, FROM by unit, mean vs quantiles) and chord_connectedness() (circlize) for net pairwise spillovers.
+- qsimulate() gains tails = "exponential" (default): quantile levels outside the estimated grid are extrapolated log-linearly (exponential tails) instead of being clamped, so the simulated distribution is no longer truncated at min(tau) and max(tau). tails = "clamp" keeps the previous behaviour.
+- Speed of qsimulate(): Gauss-Seidel is about 7 times faster than a dense LU solve per step on eerData (both optimized builds, results equal to 1e-9). The 13x figure reported earlier compared against a build compiled without optimization.
+- qbgvar() stores the dates of the data in $args$dates.
 - New qsimulate(): simulates the global quantile system with random quantile levels (coefficients interpolated over the estimated grid, Chavleishvili-Manganelli), with a baseline and scenarios that fix the quantile level of one equation or add an impulse to it; common random numbers, parallel over draws, results independent of the number of threads.
 - New distributional_response(): effect of a scenario on each quantile (and the mean) of the predictive distribution, by response and horizon.
 - New qq_surface(): quantile-on-quantile surface (quantile level of the shocked equation x quantile of the response) per horizon.
