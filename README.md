@@ -14,7 +14,7 @@ Investment-at-Risk analysis. It is under active development (phase 3 of the plan
 | 3b | Distributional responses by simulation, quantile-on-quantile surfaces | done |
 | 3c | Dynamic connectedness (TO/FROM/NET over time), tail extrapolation in simulation | done |
 | 4a | Growth-at-Risk densities (skewed t), expected shortfall/longrise, entropy, PIT tests, 3D figure | done |
-| 4b | GIRF and fan-chart graphics with bands, Excel export | in review |
+| 4b | GIRF and fan-chart graphics with bands, Excel export | done |
 | 4c | Out-of-sample evaluation, quantile backtests, conformal calibration (split, ACI) | done |
 | 4d | Generalized Bayes (Hardy-Korobilis) bands with HAC-calibrated learning rate | in review |
 | 5 | Vignette, R Journal article, CRAN | planned |
