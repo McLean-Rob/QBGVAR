@@ -4,3 +4,5 @@
 ^README\.Rmd$
 ^dev$
 ^CONTRIBUTING\.md$
+^vignettes/QBGVAR\.Rmd\.orig$
+^vignettes/precompile\.R$
