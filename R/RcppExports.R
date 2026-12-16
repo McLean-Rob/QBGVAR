@@ -9,6 +9,18 @@ BVAR_linear <- function(Yraw, Wraw, Exraw, lags, draws, burnin, thin, cons, tren
     .Call(`_QBGVAR_BVAR_linear`, Yraw, Wraw, Exraw, lags, draws, burnin, thin, cons, trend, sv, prior, hyperparam, setting_store)
 }
 
+#' @name bqr_sampler
+#' @noRd
+bqr_sampler <- function(y, X, tau, draws, burnin, thin, prior, prior_mean, prior_var, shrink, a_sigma = 3.0, b_sigma = 2.0, init = NULL) {
+    .Call(`_QBGVAR_bqr_sampler`, y, X, tau, draws, burnin, thin, prior, prior_mean, prior_var, shrink, a_sigma, b_sigma, init)
+}
+
+#' @name diag_rhat_ess
+#' @noRd
+diag_rhat_ess <- function(draws) {
+    .Call(`_QBGVAR_diag_rhat_ess`, draws)
+}
+
 #' @name do_rgig
 #' @noRd
 do_rgig1 <- function(lambda, chi, psi) {

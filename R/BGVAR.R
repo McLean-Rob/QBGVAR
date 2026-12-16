@@ -532,8 +532,8 @@ bgvar<-function(Data,W,plag=1,draws=5000,burnin=5000,prior="NG",SV=TRUE,hold.out
     if(verbose) cat("\f",printtext,"\nModel: ",cc,"/",N," done.")
     .BVAR_linear_wrapper(cc=cc,cN=cN,xglobal=xglobal,gW=gW,prior=prior,lags=lags,draws=draws,burnin=burnin,trend=trend,SV=SV,thin=thin,default_hyperpara=default_hyperpara,Ex=Ex,use_R=use_R,setting_store=setting_store)
   })
-  cat("\014")
-  cat(printtext)
+  if(verbose) cat("\014")
+  if(verbose) cat(printtext)
   names(globalpost) <- cN
   end.estim <- Sys.time()
   diff.estim <- difftime(end.estim,start.estim,units="mins")
