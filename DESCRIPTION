@@ -22,6 +22,8 @@ Description: Estimation of Bayesian Global Vector Autoregressions at the mean
     'BGVAR' package by Boeck, Feldkircher and Huber (2022)
     <doi:10.18637/jss.v104.i09>, distributed under the GPL-3.
 License: GPL-3
+URL: https://github.com/McLean-Rob/QBGVAR
+BugReports: https://github.com/McLean-Rob/QBGVAR/issues
 Encoding: UTF-8
 Language: en-US
 Depends: R (>= 4.1.0)
