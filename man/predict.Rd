@@ -47,6 +47,7 @@ A function that computes predictions and conditional predictions based on a obje
 }
 \details{
 Predictions are performed up to an horizon of \code{n.ahead}. Note that conditional forecasts need a fully identified system. Therefore this function utilizes short-run restrictions via the Cholesky decomposition on the global solution of the variance-covariance matrix of the Bayesian GVAR.
+The recursion starts from the last observation \eqn{T}, so horizon \eqn{h} is the forecast of \eqn{y_{T+h}}. BGVAR 2.7.0 started from the lags of the last observation, so its horizon \eqn{h} corresponded to \eqn{y_{T+h-1}} (horizon 1 was the in-sample fit of \eqn{y_T}); forecasts of this package therefore differ from those of BGVAR 2.7.0.
 }
 \examples{
 \donttest{
