@@ -23,13 +23,18 @@
 #' With wide posteriors, for example under \code{inference = "gb"}, most draws of a system in the tails can
 #' be explosive, and trimming then keeps a small and selected set of draws. \code{stability = "project"}
 #' maps every draw onto the stable region instead (a posterior projection; it is not a prior). Draw
-#' \eqn{s} of the median system is used as the anchor: if it is itself explosive, its slope coefficients
-#' (all but the intercept and trend) are scaled toward zero by the largest factor
-#' \eqn{\kappa_s \in [0, 1]} found by bisection that gives a radius below \code{rho_bar}, and the same
-#' factor is applied to draw \eqn{s} at every level. At any other level, an explosive draw is then moved
+#' \eqn{s} of the median system is used as the anchor. With \code{median = "drop"} (default), draws
+#' whose median system is explosive are discarded, the rule of \code{\link{bgvar}} applied at
+#' \eqn{\tau = 0.5} only; if fewer than \code{max(10, min_keep * draws)} remain, or with
+#' \code{median = "scale"}, the slope coefficients (all but the intercept and trend) of an explosive median
+#' draw are instead scaled toward zero by the largest factor \eqn{\kappa_s \in [0, 1]} found by bisection
+#' that gives a radius below \code{rho_bar}, and the same factor is applied to draw \eqn{s} at every level. At any other level, an explosive draw is then moved
 #' toward the (projected) median draw, \eqn{\beta(\tau) \to \beta(0.5) + \lambda_s (\beta(\tau) - \beta(0.5))},
 #' with the largest stable \eqn{\lambda_s \in [0, 1]} found by bisection. Stable draws are left unchanged
-#' (\eqn{\lambda_s = \kappa_s = 1}). The factors are stored in \code{stacked.results$stability} and
+#' (\eqn{\lambda_s = \kappa_s = 1}). Every change of the slopes is offset in the intercept,
+#' \eqn{c \to c + \sum_r (\beta_r - \tilde\beta_r) \bar x_r} with \eqn{\bar x} the sample mean of the
+#' regressors, so that the fitted quantile at the mean of the data is unchanged and only the dynamics move.
+#' The retained draws and the factors are stored in \code{stacked.results$stability} and
 #' summarized in \code{global_info}. The model must contain the median, \eqn{\tau = 0.5}.
 #' @param x A \code{qbgvar} object.
 #' @param draws Number of posterior draws used for each global system (default 1000, or fewer if fewer
@@ -42,6 +47,9 @@
 #' instead, so that no draw is discarded (see Details).
 #' @param rho_bar,steps For \code{stability = "project"}: the radius that a projected draw must stay below
 #' (default 1) and the number of bisection steps (default 8).
+#' @param median,min_keep For \code{stability = "project"}: what to do with explosive median draws
+#' (\code{"drop"} or \code{"scale"}, see Details) and the smallest share of stable median draws for which
+#' \code{"drop"} is used.
 #' @param cores Number of threads for the eigenvalue computation.
 #' @param verbose Print progress.
 #' @return The \code{qbgvar} object with an element \code{global}: a list with one \code{bgvar}-compatible
@@ -58,14 +66,15 @@
 #' }
 #' @export
 qbgvar_global <- function(x, draws = 1000, eigen = 1.05, tau = x$tau, cores = NULL, verbose = TRUE,
-                          stability = c("trim", "project"), rho_bar = 1, steps = 8L){
+                          stability = c("trim", "project"), rho_bar = 1, steps = 8L,
+                          median = c("drop", "scale"), min_keep = 0.1){
   if(!inherits(x, "qbgvar")) stop("'x' must be a 'qbgvar' object.")
   if(!is.null(x$args$Ex)) stop("Global stacking with truly exogenous variables (Ex) is not supported yet.")
   if(!.is_integer_count(draws, 10)) stop("'draws' must be a whole number of at least 10.")
   tau <- .qb_check_tau(tau)
   if(any(!tau %in% x$tau)) stop("'tau' must be among the quantile levels of the model: ", paste(x$tau, collapse = ", "), ".")
   cores <- .normalize_cores(cores); if(is.null(cores)) cores <- 1L
-  stability <- match.arg(stability)
+  stability <- match.arg(stability); median <- match.arg(median)
   trim <- if(isFALSE(eigen)) NULL else if(isTRUE(eigen)) 1.05 else as.numeric(eigen)
   cN <- names(x$quantile); lags <- x$args$lags; pmax <- max(lags)
   designs <- lapply(seq_along(cN), function(cc) .qb_country_design(cc, cN, x$xglobal, x$gW, NULL, lags, x$args$trend))
@@ -87,38 +96,54 @@ qbgvar_global <- function(x, draws = 1000, eigen = 1.05, tau = x$tau, cores = NU
     avail <- min(vapply(x$quantile, function(q) min(vapply(nms, function(n) length(q[[n]]$sigma[[1]]), numeric(1))), numeric(1)))
     Sp <- min(draws, avail)
     if(Sp < draws && verbose) message("Only ", avail, " draws available; using ", Sp, ".")
+    if(!is.numeric(min_keep) || length(min_keep) != 1 || min_keep < 0 || min_keep > 1)
+      stop("'min_keep' must be a share between 0 and 1.")
     radius_of <- function(qs, idx) .qb_radius_sub(qs, idx, stack)
-    qmed <- lapply(x$quantile, function(q) .qb_thin_q(q[[.qb_tau_names(x$tau)[med]]], Sp))
-    r_med <- radius_of(qmed, seq_len(Sp))
-    kappa <- .qb_bisect(r_med >= rho_bar, function(idx, f) radius_of(lapply(qmed, .qb_shrink_q, idx = idx, f = f, target = NULL), idx),
-                        rho_bar, steps)
-    qmed <- lapply(qmed, .qb_shrink_q, idx = which(kappa < 1), f = kappa[kappa < 1], target = NULL)
+    xbar <- lapply(designs, function(d) colMeans(cbind(d$X, d$Y)))
+    shrink <- function(qs, idx, f, target = NULL)
+      Map(function(q, xb, t) .qb_shrink_q(q, idx, f, t, xb), qs, xbar, if(is.null(target)) list(NULL) else target)
+    thin <- function(n, keep) lapply(x$quantile, function(q) .qb_sub_q(.qb_thin_q(q[[n]], Sp), keep))
+    nmed <- .qb_tau_names(x$tau)[med]
+    r_all <- radius_of(thin(nmed, seq_len(Sp)), seq_len(Sp))
+    keep <- seq_len(Sp); rule <- median
+    if(rule == "drop"){
+      keep <- which(r_all < rho_bar)
+      if(length(keep) < max(10, ceiling(min_keep * Sp))){
+        if(verbose) message("Only ", length(keep), " of ", Sp, " median draws are stable; scaling them instead of dropping.")
+        keep <- seq_len(Sp); rule <- "scale"
+      }
+    }
+    S <- length(keep)
+    qmed <- thin(nmed, keep); r_med <- r_all[keep]
+    kappa <- rep(1, S)
+    if(rule == "scale"){
+      kappa <- .qb_bisect(r_med >= rho_bar, function(idx, f) radius_of(shrink(qmed, idx, f), idx), rho_bar, steps)
+      qmed <- shrink(qmed, which(kappa < 1), kappa[kappa < 1])
+    }
   }
   for(tt in tau){
     nm <- .qb_tau_names(x$tau)[match(tt, x$tau)]
     if(stability == "project"){
-      S <- Sp
-      qs <- lapply(x$quantile, function(q) .qb_thin_q(q[[nm]], S))
       if(tt == 0.5){
         qs <- qmed; lambda <- rep(1, S); radius <- r_med
       }else{
+        qs <- thin(nm, keep)
         radius <- radius_of(qs, seq_len(S))                  # before any projection
-        qs <- lapply(qs, .qb_shrink_q, idx = which(kappa < 1), f = kappa[kappa < 1], target = NULL)
+        if(any(kappa < 1)) qs <- shrink(qs, which(kappa < 1), kappa[kappa < 1])
         r_k <- if(any(kappa < 1)) radius_of(qs, seq_len(S)) else radius
-        lambda <- .qb_bisect(r_k >= rho_bar, function(idx, f)
-          radius_of(Map(function(q, t) .qb_shrink_q(q, idx, f, t), qs, qmed), idx), rho_bar, steps)
-        qs <- Map(function(q, t) .qb_shrink_q(q, which(lambda < 1), lambda[lambda < 1], t), qs, qmed)
+        lambda <- .qb_bisect(r_k >= rho_bar, function(idx, f) radius_of(shrink(qs, idx, f, qmed), idx), rho_bar, steps)
+        qs <- shrink(qs, which(lambda < 1), lambda[lambda < 1], qmed)
       }
       st <- stack(qs, S)
-      st$stability <- list(lambda = lambda, kappa = kappa, radius_before = radius)
-      st$trim.info <- sprintf("Projection moved %d (%.2f%%) of %d draws; no draw discarded.",
-                              sum(lambda < 1 | kappa < 1), 100 * mean(lambda < 1 | kappa < 1), S)
+      st$stability <- list(keep = keep, lambda = lambda, kappa = kappa, radius_before = radius, median = rule)
+      st$trim.info <- sprintf("%d of %d draws kept (median rule '%s'); projection moved %d (%.2f%%) of them.",
+                              S, Sp, rule, sum(lambda < 1 | kappa < 1), 100 * mean(lambda < 1 | kappa < 1))
       x$global[[nm]] <- structure(list(args = list(lags = lags, trend = x$args$trend, thindraws = S, tau = tt),
                                        xglobal = x$xglobal, gW = x$gW, stacked.results = st), class = "bgvar")
-      info[[nm]] <- data.frame(tau = tt, draws = S, stable = sum(st$F.eigen < rho_bar),
+      info[[nm]] <- data.frame(tau = tt, draws = S, stable = sum(st$F.eigen < rho_bar), kept = S / Sp,
                                share_stable = mean(radius < rho_bar), median_radius = stats::median(radius),
                                projected = mean(lambda < 1 | kappa < 1), median_lambda = stats::median(lambda[lambda < 1]),
-                               kappa_share = mean(kappa < 1))
+                               kappa_share = mean(kappa < 1), median_rule = rule)
       if(verbose) cat("tau =", tt, ":", st$trim.info, "\n")
       next
     }
@@ -164,22 +189,33 @@ qbgvar_global <- function(x, draws = 1000, eigen = 1.05, tau = x$tau, cores = NU
   q
 }
 # Move the slopes (all rows but cons and trend) of draws idx to target + f (beta - target); target NULL = zero.
-.qb_shrink_q <- function(q, idx, f, target = NULL){
+# The intercept absorbs the change, cons += sum_r (beta_old,r - beta_new,r) xbar_r, so that the fitted quantile
+# at the sample mean of the regressors is unchanged and only the dynamics move.
+.qb_shrink_q <- function(q, idx, f, target = NULL, xbar = NULL){
   if(!length(idx)) return(q)
   for(e in names(q$beta)){
     b <- q$beta[[e]]; rr <- !rownames(b) %in% c("cons", "trend")
     t0 <- if(is.null(target)) 0 * b[rr, idx, drop = FALSE] else target$beta[[e]][rr, idx, drop = FALSE]
-    b[rr, idx] <- t0 + sweep(b[rr, idx, drop = FALSE] - t0, 2, f, "*")
+    old <- b[rr, idx, drop = FALSE]
+    new <- t0 + sweep(old - t0, 2, f, "*")
+    b[rr, idx] <- new
+    if(!is.null(xbar) && "cons" %in% rownames(b)){
+      xb <- xbar[rownames(b)[rr]]; xb[is.na(xb)] <- 0
+      b["cons", idx] <- b["cons", idx] + colSums((old - new) * xb)
+    }
     q$beta[[e]] <- b
   }
   q
+}
+.qb_sub_q <- function(q, keep){
+  q$beta <- lapply(q$beta, function(b) b[, keep, drop = FALSE]); q$sigma <- lapply(q$sigma, function(v) v[keep]); q
 }
 # Spectral radius of the global system for the draws idx only.
 .qb_radius_sub <- function(qs, idx, stack){
   one <- length(idx) == 1L; ii <- if(one) c(idx, idx) else idx
   sub <- lapply(qs, function(q){ q$beta <- lapply(q$beta, function(b) b[, ii, drop = FALSE])
                                  q$sigma <- lapply(q$sigma, function(v) v[ii]); q })
-  r <- stack(sub, length(ii))$F.eigen
+  r <- as.numeric(stack(sub, length(ii))$F.eigen)
   if(one) r[1] else r
 }
 # Bisection for the largest stable factor in [0, 1] per draw; f = 0 is the (stable) target. radius(idx, f)

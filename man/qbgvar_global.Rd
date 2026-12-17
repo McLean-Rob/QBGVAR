@@ -13,7 +13,9 @@ qbgvar_global(
   verbose = TRUE,
   stability = c("trim", "project"),
   rho_bar = 1,
-  steps = 8L
+  steps = 8L,
+  median = c("drop", "scale"),
+  min_keep = 0.1
 )
 }
 \arguments{
@@ -37,6 +39,10 @@ instead, so that no draw is discarded (see Details).}
 
 \item{rho_bar, steps}{For \code{stability = "project"}: the radius that a projected draw must stay below
 (default 1) and the number of bisection steps (default 8).}
+
+\item{median, min_keep}{For \code{stability = "project"}: what to do with explosive median draws
+(\code{"drop"} or \code{"scale"}, see Details) and the smallest share of stable median draws for which
+\code{"drop"} is used.}
 }
 \value{
 The \code{qbgvar} object with an element \code{global}: a list with one \code{bgvar}-compatible
@@ -69,13 +75,18 @@ if the economy stays in its \eqn{\tau} tail"; for horizons beyond one they are n
 With wide posteriors, for example under \code{inference = "gb"}, most draws of a system in the tails can
 be explosive, and trimming then keeps a small and selected set of draws. \code{stability = "project"}
 maps every draw onto the stable region instead (a posterior projection; it is not a prior). Draw
-\eqn{s} of the median system is used as the anchor: if it is itself explosive, its slope coefficients
-(all but the intercept and trend) are scaled toward zero by the largest factor
-\eqn{\kappa_s \in [0, 1]} found by bisection that gives a radius below \code{rho_bar}, and the same
-factor is applied to draw \eqn{s} at every level. At any other level, an explosive draw is then moved
+\eqn{s} of the median system is used as the anchor. With \code{median = "drop"} (default), draws
+whose median system is explosive are discarded, the rule of \code{\link{bgvar}} applied at
+\eqn{\tau = 0.5} only; if fewer than \code{max(10, min_keep * draws)} remain, or with
+\code{median = "scale"}, the slope coefficients (all but the intercept and trend) of an explosive median
+draw are instead scaled toward zero by the largest factor \eqn{\kappa_s \in [0, 1]} found by bisection
+that gives a radius below \code{rho_bar}, and the same factor is applied to draw \eqn{s} at every level. At any other level, an explosive draw is then moved
 toward the (projected) median draw, \eqn{\beta(\tau) \to \beta(0.5) + \lambda_s (\beta(\tau) - \beta(0.5))},
 with the largest stable \eqn{\lambda_s \in [0, 1]} found by bisection. Stable draws are left unchanged
-(\eqn{\lambda_s = \kappa_s = 1}). The factors are stored in \code{stacked.results$stability} and
+(\eqn{\lambda_s = \kappa_s = 1}). Every change of the slopes is offset in the intercept,
+\eqn{c \to c + \sum_r (\beta_r - \tilde\beta_r) \bar x_r} with \eqn{\bar x} the sample mean of the
+regressors, so that the fitted quantile at the mean of the data is unchanged and only the dynamics move.
+The retained draws and the factors are stored in \code{stacked.results$stability} and
 summarized in \code{global_info}. The model must contain the median, \eqn{\tau = 0.5}.
 }
 \examples{
