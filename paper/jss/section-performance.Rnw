@@ -1,0 +1,67 @@
+
+<<perf-load, include = FALSE>>=
+pf <- res("performance.rds")
+for (k in c("stacking", "irf", "gfevd", "qsim", "qsim1")) names(pf[[k]]) <- sub("\\.elapsed$", "", names(pf[[k]]))
+est <- list(time = res("times.rds") / 60)
+names(est$time) <- sub("\\.elapsed$", "", names(est$time))
+f1 <- function(x) sprintf("%.1f", x)
+pf$cpu <- trimws(sub("^Model name:", "", pf$cpu))
+@
+
+Table~\ref{tab:perf} reports computing times for the application on four cores
+(\Sexpr{pf$cpu}). The comparisons with \pkg{BGVAR}~2.7.0 use the same posterior draws, so the results
+are identical up to floating-point error; the last column reports the largest absolute difference.
+
+\begin{table}[t!]
+\centering
+<<perf-table, echo = FALSE, results = "asis">>=
+rows <- rbind(
+  c("Global stacking, mean model, 1{,}000 draws (1 core)", f1(pf$stacking["BGVAR"]), f1(pf$stacking["QBGVAR_1"]),
+    sprintf("%.0e", pf$stacking["maxdiff"])),
+  c("Global stacking, same, 4 threads", "", f1(pf$stacking["QBGVAR_4"]), ""),
+  c("GIRF to one shock, mean model, 12 horizons", f1(pf$irf["BGVAR"]), f1(pf$irf["QBGVAR"]), ""),
+  c("GFEVD, mean model, 8 horizons", f1(pf$gfevd["BGVAR"]), f1(pf$gfevd["QBGVAR"]),
+    sprintf("%.0e", pf$gfevd["maxdiff"])))
+cat("\\begin{tabular}{lrrr}\n\\toprule\nTask & \\pkg{BGVAR} & \\pkg{QBGVAR} & Max.\\ diff. \\\\\n\\midrule\n")
+cat(apply(rows, 1, paste, collapse = " & "), sep = " \\\\\n")
+cat(" \\\\\n\\midrule\n")
+rows2 <- rbind(
+  c("Quantile models, 5 levels, 154 equations, 2 chains, \\code{draws = \"auto\"}", "", f1(est$time[["quantile"]]), ""),
+  c("Same with \\code{inference = \"gb\"}", "", f1(est$time[["gb"]]), ""),
+  c("Mean model (NG prior with SV, 10{,}000 iterations)", f1(est$time[["mean"]]), "", ""),
+  c("Simulation, 4 scenarios, 50{,}000 paths of 9 quarters (1 thread)", "", f1(pf$qsim1), ""),
+  c("Same, 4 threads", "", f1(pf$qsim), ""))
+rows2[1:3, 2:3] <- ifelse(rows2[1:3, 2:3] == "", "", paste0(rows2[1:3, 2:3], " min"))
+cat(apply(rows2, 1, paste, collapse = " & "), sep = " \\\\\n")
+cat(" \\\\\n\\bottomrule\n\\end{tabular}\n")
+@
+\caption{\label{tab:perf} Computing times in seconds unless stated otherwise, for the application of
+Section~\ref{sec:application} (28 countries, 154 variables). Upper panel: tasks shared with \pkg{BGVAR}
+on the same posterior draws. Lower panel: tasks specific to \pkg{QBGVAR}; the mean model is estimated
+with the code of \pkg{BGVAR}.}
+\end{table}
+
+<<perf-numbers, include = FALSE>>=
+sp <- function(a, b) sprintf("%.0f", a / b)
+@
+Three design choices account for the gains in the upper panel. First, the global stacking, which
+\pkg{BGVAR} carries out draw by draw in \proglang{R}, is written in \proglang{C++} with
+\pkg{RcppArmadillo}. On one core it is \Sexpr{sp(pf$stacking["BGVAR"], pf$stacking["QBGVAR_1"])} times
+faster than \pkg{BGVAR}, and the spectral radii of the companion matrices are computed in parallel over
+draws with \pkg{RcppParallel}. Second, \fct{irf} computes the responses to the requested shocks only,
+draw by draw in parallel, so that memory grows with $K \times (H+1) \times$ draws per shock rather than
+with all $K$ shocks; this makes the GIRF \Sexpr{sp(pf$irf["BGVAR"], pf$irf["QBGVAR"])} times faster.
+Third, \fct{gfevd} accumulates the posterior mean of the decomposition draw by draw in parallel, without
+storing per-draw results, and is \Sexpr{sp(pf$gfevd["BGVAR"], pf$gfevd["QBGVAR"])} times faster. The
+decomposition follows the definitions of \pkg{BGVAR}'s \code{gfevd(running = TRUE)}, and the results
+agree to the precision reported in the table, which the test suite also checks on smaller models.
+
+The quantile models are estimated in parallel over countries and quantile levels, and with
+\code{draws = "auto"} each sampler stops as soon as every coefficient reaches the convergence
+thresholds of Section~\ref{sec:inference}. Estimating 770 quantile regressions with two chains each
+therefore takes \Sexpr{f1(est$time[["quantile"]])} minutes, less than twice the
+\Sexpr{f1(est$time[["mean"]])} minutes of one run of the mean model. Under generalized Bayes, with $\sigma$ fixed at $1/\eta$, the samplers reached the
+thresholds in less than half the time of the asymmetric Laplace samplers in this application. The simulation in the last two rows draws 50{,}000 joint paths of all 154 variables for each of the four
+scenarios. Each period of each path is solved by Gauss-Seidel sweeps in the global
+ordering, in \proglang{C++} and with common random numbers across scenarios, and the multithreaded version runs
+\Sexpr{sprintf("%.1f", pf$qsim1 / pf$qsim)} times faster than the single-threaded one on four cores.

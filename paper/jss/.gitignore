@@ -1,0 +1,14 @@
+# large posterior objects are produced by replication/01-estimate.R
+results/model_*.rds
+results/*.log
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+qbgvar.tex
+# full simulation object (193 MB); the article reads scenario_summary.rds
+results/scenario.rds
+# compiled article (built from qbgvar.Rnw)
+qbgvar.pdf
+qbgvar.bbl

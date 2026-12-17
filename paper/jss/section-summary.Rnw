@@ -1,0 +1,27 @@
+\pkg{QBGVAR} brings Bayesian quantile methods to global vector autoregressions in \proglang{R}. It keeps
+the data handling, the mean model and the structural tools of \pkg{BGVAR} and adds country quantile
+models with two inference schemes, a global system per quantile level, impulse responses, variance
+decompositions and connectedness compared across the mean and the quantiles, distributional scenarios
+and quantile-on-quantile surfaces from a simulation with random quantile levels, Growth-at-Risk
+densities, and the backtests, score comparisons and conformal calibration needed before tail forecasts
+are used. Its main computational choices, independent tasks with reproducible random number streams and
+compiled code for every step that is repeated over posterior draws, make a 28-country analysis with five
+quantile levels feasible on a laptop.
+
+Several limitations should be kept in mind. First, the fixed-quantile responses describe the propagation
+of a shock when every equation stays at the same quantile; they are not the quantiles of the response of
+the predictive distribution, for which the distributional simulation is the appropriate tool. Second,
+the covariance matrix used for generalized responses and variance decompositions of the quantile systems
+is the sample covariance of the quantile residuals, following \citet{ando2022}; it is a convention
+rather than an implication of the quantile model. Third, the simulation interpolates the coefficients
+between grid levels and does not rearrange crossing quantiles, so the grid should be fine enough and
+crossing should be checked, as in Section~\ref{sec:diagnostics}. Fourth, the asymmetric Laplace posterior
+is a working posterior: its point estimates are reliable, but its credible intervals are too narrow when
+the data are not asymmetric Laplace, which is why the calibrated generalized Bayes posterior is offered.
+Finally, truly exogenous variables (\code{Ex}) are not yet supported in the global stacking of the
+quantile models.
+
+Future versions will add time-varying parameters to the quantile country models, mixed-frequency data
+and conditional (scenario-consistent) quantile forecasts in the spirit of the conditional forecasts of
+\pkg{BGVAR}. The package is developed openly on GitHub
+(\url{https://github.com/McLean-Rob/QBGVAR}), where bug reports and contributions are welcome.

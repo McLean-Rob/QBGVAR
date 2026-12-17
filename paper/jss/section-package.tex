@@ -1,0 +1,138 @@
+\pkg{QBGVAR} is a superset of \pkg{BGVAR}~2.7.0: every function of \pkg{BGVAR} is available with
+the same interface and results, and the quantile functions are added on top. Its main function is
+\fct{qbgvar}:
+%
+\begin{Code}
+model <- qbgvar(Data, W, plag = 1, tau = seq(0.05, 0.95, by = 0.05),
+  prior = "HS", draws = 2000, burnin = 2000, thin = 1, chains = 2,
+  Ex = NULL, trend = FALSE, mean.model = TRUE, mean.args = list(),
+  expert = NULL, cores = NULL, seed = 1L, control = list(),
+  inference = c("ald", "gb"), verbose = TRUE)
+\end{Code}
+%
+The arguments \code{Data}, \code{W}, \code{plag}, \code{Ex}, \code{trend} and \code{expert} have the same
+meaning as in \fct{bgvar} and are passed to it: \code{Data} is a list of country data or a $T \times k$
+matrix whose column names have the form \code{"country.variable"}, \code{W} is an $N \times N$ weight
+matrix (or a list of matrices for variable-specific weights), and \code{plag} gives the lags of the
+domestic and foreign variables. The data and link matrices that \fct{bgvar} builds are kept and reused
+for the quantile models, so that the mean and the quantile models use exactly the same regressors.
+
+\code{tau} is the grid of quantile levels. The default grid $0.05, 0.10, \ldots, 0.95$ is fine enough
+for the distributional simulation; for short samples the outer levels leave few observations in the tail,
+and \fct{qbgvar} warns when fewer than ten observations lie beyond a level. \code{prior} selects the
+horseshoe (\code{"HS"}) or the Gaussian prior (\code{"normal"}) for the quantile models, and
+\code{inference} the asymmetric Laplace (\code{"ald"}) or the calibrated generalized Bayes posterior
+(\code{"gb"}), see Section~\ref{sec:inference}. \code{draws} is the number of retained draws per chain or
+\code{"auto"} for convergence-based stopping, whose settings (batch size, maximum number of draws, target
+$\widehat{R}$ and effective sample size) are set in \code{control}, together with the prior variance of
+the Gaussian prior, the prior mean of the first own lag and the number of Newey-West lags of the
+generalized Bayes calibration. The mean model is estimated when \code{mean.model = TRUE}, with any
+option of \fct{bgvar}, such as its prior or stochastic volatility, passed in \code{mean.args}.
+
+\code{cores} sets the number of processes. Every (country, quantile level, chain) triple is a task with
+its own L'Ecuyer-CMRG random number stream derived from \code{seed} \citep{lecuyer2002}, so results are
+identical whatever the number of cores and the order in which tasks finish. On Unix-alike systems tasks
+are forked with \pkg{parallel}; on Windows a socket cluster is used.
+
+The returned object of class \class{qbgvar} contains the mean model in \code{\$mean}, the posterior
+draws of every country, quantile and equation in \code{\$quantile} (with the calibrated learning rate in
+\code{\$eta} under \code{inference = "gb"}), convergence diagnostics in \code{\$diagnostics}, and the
+data and weights. \fct{qbgvar\_global} stacks the country models into one global system per quantile
+level (Section~\ref{sec:global}) and stores them as \class{bgvar}-compatible objects in \code{\$global},
+with the share of stable draws in \code{\$global\_info}. The structural functions call it with its
+defaults if it has not been run.
+
+Table~\ref{tab:functions} lists the functions added by \pkg{QBGVAR}; the functions of \pkg{BGVAR}
+(Table~1 in \citealp{boeck2022}) are unchanged. Every result has an \fct{as.data.frame} method or a
+\code{\$data} element in long format with columns \code{model}, \code{tau}, \code{response},
+\code{horizon} and summary statistics, ready for \pkg{ggplot2} \citep{wickham2016}, and every plot
+method compares the mean model with the quantiles by default. \fct{export\_excel} writes any number of
+results to one workbook, with one sheet per result; variance decompositions are also written aggregated
+by country, horizon and origin of the shock, the layout most often used in policy reports.
+
+\begin{table}[t!]
+\centering
+\small
+\begin{tabular}{lll}
+\toprule
+Function & Class & Description \\
+\midrule
+\multicolumn{3}{l}{\emph{Estimation}} \\
+\fct{qbgvar} & \class{qbgvar} & Mean BGVAR and Bayesian quantile country models \\
+\fct{qbgvar\_global} & \class{qbgvar} & Stacks the country models into a global system per quantile \\
+\fct{coef}, \fct{print} & & Posterior summaries; model overview with convergence \\
+\midrule
+\multicolumn{3}{l}{\emph{Structural analysis}} \\
+\fct{irf} & \class{qbgvar.irf} & Impulse responses of the mean and fixed-quantile systems \\
+\fct{gfevd} & \class{qbgvar.gfevd} & Generalized variance decompositions, mean and quantiles \\
+\fct{connectedness} & & Diebold-Yilmaz tables by variable or by country \\
+\fct{connectedness\_dynamic} & \class{qbgvar.dyncon} & Connectedness over time (stochastic volatility or rolling) \\
+\fct{net\_pairwise} & & Net pairwise spillovers \\
+\midrule
+\multicolumn{3}{l}{\emph{Distributional simulation}} \\
+\fct{qsimulate} & \class{qbgvar.sim} & Simulation with random quantile levels, baseline and scenarios \\
+\fct{distributional\_response} & & Effect of a scenario on each quantile of the predictive distribution \\
+\fct{qq\_surface} & & Quantile-on-quantile surface \\
+\midrule
+\multicolumn{3}{l}{\emph{Predictive densities}} \\
+\fct{qforecast} & \class{qbgvar.forecast} & Predictive quantiles from every origin in the sample \\
+\fct{density\_fit} & \class{qbgvar.density} & Skewed $t$ fits, Growth-at-Risk, ES, LR, entropy, PITs \\
+\fct{pit\_test} & & Rossi-Sekhposyan tests of uniform PITs \\
+\midrule
+\multicolumn{3}{l}{\emph{Out-of-sample evaluation}} \\
+\fct{qbgvar\_oos} & \class{qbgvar.oos} & Recursive re-estimation and quantile forecasts \\
+\fct{quantile\_backtest} & & Kupiec, Christoffersen, dynamic quantile and quantile MZ tests \\
+\fct{qs\_compare} & & Quantile score ratio and Diebold-Mariano test \\
+\fct{conformal\_quantiles} & & Split and adaptive conformal calibration \\
+\fct{evaluate\_oos} & & All backtests, raw and calibrated, for a \class{qbgvar.oos} object \\
+\midrule
+\multicolumn{3}{l}{\emph{Graphics and output}} \\
+\fct{plot} & & Methods for \class{qbgvar.irf}, \class{qbgvar.sim} and \class{qbgvar.dyncon} \\
+\fct{plot\_spillover}, \fct{chord\_connectedness} & & Spillover heat map; chord diagram of net spillovers \\
+\fct{plot\_qq\_surface} & & Quantile-on-quantile surface \\
+\fct{plot\_density3d}, \fct{plot\_density\_date} & & Densities over time (as in \citealp{adrian2019}); one date \\
+\fct{export\_excel} & & Any set of results to one Excel workbook \\
+\bottomrule
+\end{tabular}
+\caption{\label{tab:functions} Functions added by \pkg{QBGVAR}. All functions of \pkg{BGVAR} are also
+available.}
+\end{table}
+
+\paragraph{Implementation.} The package is written in \proglang{R} with the computationally
+intensive parts in \proglang{C++} through \pkg{Rcpp} \citep{eddelbuettel2011} and
+\pkg{RcppArmadillo} \citep{eddelbuettel2014}. The quantile sampler, the generalized Bayes calibration,
+the stacking of the global system, the impulse responses and variance decompositions, the simulation with
+random quantile levels and the skewed $t$ functions are compiled. Within-process parallelism, used for the
+stacking, the structural functions and the simulation, relies on \pkg{RcppParallel}
+\citep{allaire2023rcppparallel}; random numbers in parallel \proglang{C++} code come from one 64-bit
+Mersenne Twister per posterior draw seeded from \proglang{R}, so these results also do not depend on the
+number of threads. Three implementation choices matter for speed. First, the global stacking is done
+once per draw for all countries in \proglang{C++}, rather than in \proglang{R} loops. Second, impulse
+responses are computed only for the requested shocks, so their memory use grows with $k$ rather than
+$k^2$, and variance decompositions are accumulated as running posterior means without storing the draws.
+Third, the simulation solves $\bm{G}(\bm{U}_t)\bm{y}_t = \ldots$ by Gauss-Seidel sweeps in the global
+ordering. The domestic block of every country is lower triangular, so the sweeps are exact within a
+country and iterate only on the contemporaneous foreign links, which are weak; on the 43-country
+\code{eerData} set about 15 to 20 sweeps reach a relative tolerance of $10^{-12}$, with a dense LU solve
+as a fallback. The mean model, its stochastic volatility and the remaining functions of \pkg{BGVAR} use
+\pkg{stochvol} \citep{hosszejni2021}, \pkg{GIGrvg}, \pkg{coda} \citep{plummer2006} and the other
+dependencies of \pkg{BGVAR}. \pkg{ggplot2}, \pkg{circlize} \citep{gu2014}, \pkg{openxlsx} and
+\pkg{posterior} \citep{burkner2023posterior} are suggested packages used for graphics, Excel output and
+convergence diagnostics.
+
+\paragraph{Testing.} The package has about 1{,}660 unit tests (\pkg{testthat}, \citealp{wickham2011}).
+Among other things they check that the stacked global system reproduces every country model exactly,
+that the compiled impulse responses and decompositions equal those of \pkg{BGVAR}, that the simulation and
+the predictive quantiles reduce to the linear global system when the coefficients do not vary across
+quantiles, that results do not depend on the number of cores or threads, that the skewed $t$ functions
+are normalized and invert each other, that the posterior median of the quantile sampler agrees with
+\pkg{quantreg} under a flat prior, that $\widehat{R}$ and effective sample sizes agree with the
+\pkg{posterior} package, that the backtest statistics match their closed forms, and that out-of-sample
+forecasts and conformal calibration never use future data. A separate
+script compares the mean model with \pkg{BGVAR}~2.7.0 for several priors, lag orders and trend
+specifications; differences are below $10^{-10}$.
+
+\paragraph{Data.} \pkg{QBGVAR} ships the data sets of \pkg{BGVAR}: \code{pesaranData}
+\citep{mohaddes2020}, with quarterly data for 28 countries from 1979Q2 to 2019Q4 and the trade weights
+\code{W.8016}; \code{eerData}, with 43 countries and the euro area; its three-country subset
+\code{testdata}; and the monthly \code{monthlyData}. The application below uses \code{pesaranData}.
