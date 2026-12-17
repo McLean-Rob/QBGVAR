@@ -1,9 +1,10 @@
 Package: QBGVAR
 Type: Package
 Title: Quantile Bayesian Global Vector Autoregressions
-Version: 0.1.0
+Version: 0.1.0.9000
 Authors@R: c(person("Robert", "McLean", role = c("aut", "cre"),
-                    email = "rmclean.econ@gmail.com"),
+                    email = "rmclean.econ@gmail.com",
+                    comment = c(ORCID = "0000-0003-1575-2080")),
              person("Maximilian", "Boeck", role = c("aut", "cph"),
                     comment = c(ORCID = "0000-0001-6024-8305", "author of BGVAR, from which this package is derived")),
              person("Martin", "Feldkircher", role = c("aut", "cph"),
