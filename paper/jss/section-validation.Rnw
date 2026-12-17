@@ -198,6 +198,9 @@ rw("Calibration restores coverage", "Kupiec; Christoffersen; DQ",
 rw("QBGVAR more accurate in the lower tail", "Pooled DM--HLN and Giacomini--White, Holm",
    paste0("Not significant: $p = ", f3(pget(1, 0.1, "split", "p")), "$, $", f3(pget(4, 0.1, "split", "p")),
           "$ at $\\tau = 0.10$"))
+rw("Direct projections more accurate in the lower tail", "Pooled DM--HLN, 4 variables, split calibration",
+   paste0("Not significant: $p = ", f3(res("validation_oos_direct.rds")$pooled$p[with(res("validation_oos_direct.rds")$pooled, horizon == 4 & abs(tau - 0.1) < 1e-8 & calibration == "split")]),
+          "$ at $h = 4$, $\\tau = 0.10$; significant with 28 economies \\citep{mclean2026}"))
 rw("BGVAR more accurate in the upper tail (raw)", "Pooled DM--HLN", "Holds: $p < 0.001$ at $h = 4$")
 cat("\\bottomrule\n\\end{tabular}\n\\caption{\\label{tab:claims} Claims made in the paper, the test applied ",
     "and the result. ALD: asymmetric Laplace posterior; GB: generalized Bayes posterior; TC: total ",

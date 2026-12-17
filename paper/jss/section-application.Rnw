@@ -566,3 +566,36 @@ is not worse there, while the Gaussian mean model with stochastic volatility is 
 before calibration. Establishing a lower-tail advantage would require a longer evaluation sample or
 pooling across more variables.
 
+\paragraph{Direct quantile projections.} The forecasts above iterate the global system forward. The
+development version of the package also offers direct projections, the direct growth-at-risk regressions of
+\citet{adrian2019} with the information set of the GVAR: for each variable, horizon $h$ and level $\tau$, a
+Bayesian quantile regression of $y_{i,t+h}$ on the domestic and foreign (star) variables of country $i$ at
+$t$, with the sampler and prior of the country models. They need neither simulation nor a stable global
+system, and return an object that \fct{evaluate\_oos} and \fct{qs\_compare} accept:
+%
+<<direct, eval = FALSE>>=
+dp <- qbgvar_direct(model, variables = c("US.y", "DE.y", "GB.y", "JP.y"),
+  horizons = c(1, 4), start = which(time(growthData$US) == 2000),
+  refit.every = 4, draws = 1000, burnin = 1000)
+@
+<<direct-numbers, include = FALSE>>=
+vdir <- res("validation_oos_direct.rds")$pooled
+dget <- function(h, t, cl, col = "p") vdir[vdir$horizon == h & abs(vdir$tau - t) < 1e-8 & vdir$calibration == cl, col]
+dd <- res("oos_direct.rds")$oos; bgq <- res("oos_bgvar.rds")
+tick <- function(y, q, t) (y - q) * (t - (y < q))
+dratio <- function(h, t) { j <- match(h, dd$horizons); k <- match(t, dd$tau)
+  sc <- function(Q) mean(sapply(dd$variables, function(v) { y <- dd$realized[v, j, ]
+    mean(tick(y, QBGVAR::conformal_quantiles(y, Q[v, j, , k], t, "split", h = h), t), na.rm = TRUE) }))
+  sc(dd$quantiles) / sc(bgq) }
+@
+Four quarters ahead, after split conformal calibration, the direct projections have quantile scores
+\Sexpr{sprintf("%.0f", 100 * (1 - dratio(4, 0.1)))}\% lower than BGVAR at $\tau = 0.10$ and
+\Sexpr{sprintf("%.0f", 100 * (1 - dratio(4, 0.25)))}\% lower at $\tau = 0.25$, but with four variables
+the differences are not significant (pooled Diebold--Mariano $p = \Sexpr{sprintf("%.2f", dget(4, 0.1, "split"))}$
+and $\Sexpr{sprintf("%.2f", dget(4, 0.25, "split"))}$), and BGVAR is more accurate at $\tau = 0.90$
+($p = \Sexpr{sprintf("%.2f", dget(4, 0.9, "split"))}$). Pooling all 28 economies gives the test more power:
+in the companion paper \citep{mclean2026}, the direct projections are then significantly more accurate
+four quarters ahead than BGVAR, BGVAR with stochastic volatility and direct quantile regressions without
+shrinkage, while for the four largest economies alone the gain over stochastic volatility is not
+significant.
+
