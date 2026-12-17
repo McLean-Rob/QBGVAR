@@ -18,7 +18,7 @@ if(length(args) >= 3){                        # restrict the evaluation to a sub
   for(m in arr) x[[m]] <- x[[m]][keep, , , , drop = FALSE]
   x$realized <- x$realized[keep, , , drop = FALSE]
 }
-quant <- intersect(c("qgvar", "qgvar_s", "qgvar_d"), arr)
+quant <- intersect(c("qgvar", "qgvar_s", "qgvar_p", "qgvar_d"), arr)
 bench <- intersect(c("bgvar", "bgvar_sv", "direct"), arr)
 vars <- dimnames(x$qgvar)[[1]]; tau <- x$tau; hor <- x$horizons; nO <- dim(x$qgvar)[3]
 ncal <- 10L; ev <- (ncal + 1):nO

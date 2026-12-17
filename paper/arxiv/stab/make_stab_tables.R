@@ -1,6 +1,6 @@
 # Table and tests of the stability-projection Monte Carlo (Section 9.8). Run from paper/arxiv.
 f2 <- function(v) formatC(v, format = "f", digits = 2)
-star <- function(p) ifelse(p < 0.01, "^{***}", ifelse(p < 0.05, "^{**}", ifelse(p < 0.1, "^{*}", "")))
+star <- function(p) ifelse(is.na(p), "", ifelse(p < 0.01, "^{***}", ifelse(p < 0.05, "^{**}", ifelse(p < 0.1, "^{*}", ""))))
 ptest <- function(a, b){ ok <- is.finite(a) & is.finite(b) & a > 0 & b > 0
   d <- log(a[ok] / b[ok]); c(ratio = sum(a[ok]) / sum(b[ok]), p = t.test(d)$p.value, n = sum(ok)) }
 rows <- list(); L <- c()

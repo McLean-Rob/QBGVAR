@@ -10,3 +10,4 @@
 mc/results/*.rds
 app/results/*.rds
 audit/results/*.rds
+stab/results/*.rds
