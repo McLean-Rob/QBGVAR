@@ -16,18 +16,22 @@
 #   * the distributional (qsimulate) response to a unit impulse in the structural A.y3 equation.
 # Also compared: the 5/50/95% predictive quantiles 1, 4 and 8 steps ahead from the end of the sample:
 # qsimulate (full quantile system) and BGVAR (Gaussian), against the true predictive quantiles.
-# Run: Rscript mc_threshold.R reps cores out.rds design
+# design "threshold_vol" makes regime 2 a high-volatility regime (structural s.d. of A3 equal to 1.6 instead of
+#   0.4), so that the state moves the tails as well as the mean.
+# Run: Rscript mc_threshold.R reps cores out.rds design [T]
 suppressPackageStartupMessages(library(QBGVAR))
 args <- commandArgs(TRUE)
 R      <- if(length(args) >= 1) as.integer(args[1]) else 100L
 cores  <- if(length(args) >= 2) as.integer(args[2]) else 4L
 out    <- if(length(args) >= 3) args[3] else "mc_threshold.rds"
 design <- if(length(args) >= 4) args[4] else "threshold"
+Tsim   <- if(length(args) >= 5) as.integer(args[5]) else 200L
 
 Pi1 <- matrix(c(0.25, 0.25, -0.25, -0.25, 0.25, -0.25, 0.25, 0.25, 0.15), 3, 3, byrow = TRUE)
 Pi2 <- matrix(c(0.50, 1.25, -1.75, -0.25, 0.50, -1.25, 0.25, 0.25, 0.15), 3, 3, byrow = TRUE)
 B1  <- matrix(c(0.10, 0, 0, -0.20, 0.15, 0, 0.10, -0.10, 1.00), 3, 3, byrow = TRUE)
 B2  <- matrix(c(0.10, 0, 0, -0.20, 0.15, 0, 0.10, -0.10, 0.40), 3, 3, byrow = TRUE)
+if(design == "threshold_vol") B2[3, 3] <- 1.6
 
 # one step of the DGP for many paths at once: state matrices (3 x N), shocks (3 x N)
 step <- function(A, Bc, eA, eB){
@@ -95,7 +99,7 @@ mean_forecast <- function(mb, H, ndraw, paths, seed){
 
 one_rep <- function(seed){
   set.seed(seed)
-  Y <- simulate(200)
+  Y <- simulate(Tsim)
   Data <- list(AA = ts(Y[, 1:3], frequency = 4, start = c(1970, 1)), BB = ts(Y[, 4:6], frequency = 4, start = c(1970, 1)))
   colnames(Data$AA) <- colnames(Data$BB) <- paste0("y", 1:3)
   W <- matrix(c(0, 1, 1, 0), 2, 2, dimnames = list(c("AA", "BB"), c("AA", "BB")))
