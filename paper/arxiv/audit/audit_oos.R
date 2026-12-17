@@ -6,13 +6,18 @@
 #   * conditional predictive ability test of Giacomini and White (2006) with instruments (1, d_{t-h}),
 #     HAC variance, chi-square(2) p-value;
 #   * the number of economies in which the country-level DM test rejects at 5% for / against the quantile GVAR.
-# Run from paper/arxiv:  Rscript audit/audit_oos.R [app/results/oos_h4.rds] [tag]
+# Run from paper/arxiv:  Rscript audit/audit_oos.R [app/results/oos_h4.rds] [tag] [economies, e.g. US,DE,GB,JP]
 suppressPackageStartupMessages(library(QBGVAR))
 args <- commandArgs(TRUE)
 x <- readRDS(if(length(args)) args[1] else "app/results/oos_h4.rds")
 tag <- if(length(args) >= 2) args[2] else ""
 dir.create("audit/results", showWarnings = FALSE)
 arr <- names(x)[sapply(x, function(a) is.array(a) && length(dim(a)) == 4)]
+if(length(args) >= 3){                        # restrict the evaluation to a subset of economies
+  keep <- paste0(strsplit(args[3], ",")[[1]], ".y")
+  for(m in arr) x[[m]] <- x[[m]][keep, , , , drop = FALSE]
+  x$realized <- x$realized[keep, , , drop = FALSE]
+}
 quant <- intersect(c("qgvar", "qgvar_s", "qgvar_d"), arr)
 bench <- intersect(c("bgvar", "bgvar_sv", "direct"), arr)
 vars <- dimnames(x$qgvar)[[1]]; tau <- x$tau; hor <- x$horizons; nO <- dim(x$qgvar)[3]
