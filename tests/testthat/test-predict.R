@@ -48,11 +48,14 @@ test_that("the first forecast step starts from the last observation", {
   set.seed(1)
   m <- bgvar(Data = d, W = W.test, plag = 1, draws = 300, burnin = 300, prior = "NG", SV = FALSE,
              eigen = FALSE, verbose = FALSE)
-  p <- predict(m, n.ahead = 1, save.store = TRUE, verbose = FALSE)
-  mu <- colMeans(p$pred_store[, , 1])
-  x <- m$xglobal; Tn <- nrow(x); A <- m$stacked.results$A_large
-  cond_mean <- function(row) rowMeans(sapply(seq_len(dim(A)[3]), function(i) A[, , i] %*% c(x[row, ], 1)))
-  # the predictive mean of step 1 is E[y_{T+1} | y_T] (up to simulation noise), not E[y_T | y_{T-1}]
-  expect_lt(max(abs(mu - cond_mean(Tn))), max(abs(mu - cond_mean(Tn - 1))))
-  expect_lt(max(abs(mu - cond_mean(Tn))), 0.5 * max(abs(cond_mean(Tn) - cond_mean(Tn - 1))))
+  Tn <- nrow(m$xglobal); K <- ncol(m$xglobal)
+  # move the last observation far away: only a recursion that starts from y_T reacts to it, and with
+  # common random numbers the step-1 predictive mean must shift by A_1 (y_T' - y_T)
+  m2 <- m; m2$xglobal[Tn, ] <- m$xglobal[Tn, ] + 10 * apply(m$xglobal, 2, sd)
+  set.seed(2); p0 <- predict(m, n.ahead = 1, save.store = TRUE, verbose = FALSE)
+  set.seed(2); p1 <- predict(m2, n.ahead = 1, save.store = TRUE, verbose = FALSE)
+  A1 <- apply(m$stacked.results$A_large[, seq_len(K), , drop = FALSE], c(1, 2), mean)
+  expected <- as.vector(A1 %*% (m2$xglobal[Tn, ] - m$xglobal[Tn, ]))
+  shift <- colMeans(p1$pred_store[, , 1]) - colMeans(p0$pred_store[, , 1])
+  expect_lt(max(abs(shift - expected)), 0.1 * max(abs(expected)))
 })
