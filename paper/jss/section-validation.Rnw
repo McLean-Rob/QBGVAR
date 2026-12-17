@@ -1,7 +1,7 @@
 % Appendix: statistical validation of the claims made in the paper.
 <<val-setup, include = FALSE>>=
 vc <- res("validation_convergence.rds")
-vs <- res("validation_structural.rds"); vg <- res("validation_structural_gb.rds")
+vs <- res("validation_structural.rds"); vt <- res("validation_structural_gb.rds"); vg <- res("validation_structural_gbproj.rds")
 vo <- res("validation_oos.rds"); vd <- res("validation_densities.rds"); vm <- res("validation_coverage.rds")
 f2 <- function(x) sprintf("%.2f", x); f3 <- function(x) sprintf("%.3f", x); p1 <- function(x) sprintf("%.1f", 100 * x)
 cvA <- vc[vc$sampler == "ALD", ]; cvG <- vc[vc$sampler == "GB", ]
@@ -16,7 +16,7 @@ nrep <- max(vm$coverage$rep)
 pl <- vo$pooled; pget <- function(h, t, cl, col) pl[pl$horizon == h & abs(pl$tau - t) < 1e-8 & pl$calibration == cl, col]
 bt <- vo$backtests; bget <- function(m, cl, h, col) bt[bt$model == m & bt$calibration == cl & bt$horizon == h, col]
 dn <- vd$density; dget <- function(v, s, col = "estimate") dn[dn$variable == v & dn$stat == s, col]
-ir <- vs$irf; irg <- vg$irf
+ir <- vs$irf; irg <- vg$irf; gi <- vg$global_info
 n90 <- function(d, col) sum(d[[col]] >= 0.90)
 cs <- vs$conn; csg <- vg$conn
 @
@@ -74,14 +74,18 @@ lower bounds on the uncertainty, and the posterior probabilities below are repor
 \paragraph{Stability under generalized Bayes.} The wider generalized Bayes posterior has a consequence for
 the global systems. With the asymmetric Laplace posterior the fixed-quantile systems at $\tau = 0.10, 0.25,
 0.50$ are stable for most draws (Section~\ref{sec:structural-app}). With the generalized Bayes posterior,
-only \Sexpr{p1(vg$global_info$share_stable[1])}\% of the 1,000 draws of the system at $\tau = 0.10$ are
-stable (median spectral radius \Sexpr{f2(vg$global_info$median_radius[1])}), against
-\Sexpr{p1(vg$global_info$share_stable[2])}\% at $\tau = 0.25$ and
-\Sexpr{p1(vg$global_info$share_stable[3])}\% at the median. Posterior uncertainty about the lower-tail
-coefficients is thus large enough that most coefficient values compatible with the data imply an explosive
-system, and the generalized Bayes results at $\tau = 0.10$ below rest on the few stable draws. This is a
-limitation of the fixed-quantile analysis of the lower tail in a system of this size, not of either
-sampler, and the asymmetric Laplace results should be read with it in mind.
+only \Sexpr{p1(gi$share_stable[1])}\% of the 1,000 draws of the system at $\tau = 0.10$ have a spectral
+radius below one (median \Sexpr{f2(gi$median_radius[1])}), against \Sexpr{p1(gi$share_stable[2])}\% at
+$\tau = 0.25$ and \Sexpr{p1(gi$share_stable[3])}\% at the median. Posterior uncertainty about the
+lower-tail coefficients is thus large enough that most coefficient values compatible with the data imply an
+explosive system, and trimming would keep \Sexpr{vt$agg[["stable_draws_q10"]]} draws (with the default
+threshold of 1.05). The development version of \pkg{QBGVAR} therefore offers
+\code{qbgvar\_global(stability = "project")}, a posterior projection onto the stable region: an explosive
+median draw has its slopes scaled toward zero, and an explosive draw at another level is moved toward the
+same draw of the (projected) median system, in both cases by the largest factor that gives a spectral radius
+below one, so that no draw is discarded and stable draws are unchanged. Here
+\Sexpr{p1(gi$projected[1])}\% of the draws at $\tau = 0.10$ are moved, with a median factor of
+\Sexpr{f2(gi$median_lambda[1])}. The generalized Bayes results below use the projected posterior.
 
 \paragraph{Structural claims.} The mean model and the fixed-quantile systems are estimated separately, so
 we compare them with independently paired posterior draws (1,000 for the responses, 200 for the variance
@@ -101,7 +105,11 @@ responses has probability above 0.90 for \Sexpr{n90(ir, "p_cum_ordered")} of the
 Section~\ref{sec:structural-app} holds for the posterior medians, but the intermediate levels are not
 sharply separated. The 90\% interval of the difference between the median system and the mean model
 contains zero for \Sexpr{sum(ir$diff_mean_q50_lo < 0 & ir$diff_mean_q50_hi > 0)} of the 28 countries,
-which supports the statement that the two agree. Total connectedness at $\tau = 0.10$ exceeds that of the
+which supports the statement that the two agree. Under generalized Bayes even the median system is more
+connected than the mean model, so the comparison within the quantile systems is the more informative one
+there: total connectedness at $\tau = 0.10$ exceeds that at the median with probability
+\Sexpr{f2(vg$conn$q10_vs_q50[["p_greater"]])} (\Sexpr{f2(vs$conn$q10_vs_q50[["p_greater"]])} under the
+asymmetric Laplace posterior). Total connectedness at $\tau = 0.10$ exceeds that of the
 mean model with probability \Sexpr{f2(cs$q10_vs_mean[["p_greater"]])}
 (\Sexpr{f2(csg$q10_vs_mean[["p_greater"]])} under generalized Bayes) and is more than twice as large with
 probability \Sexpr{f2(cs$q10_vs_mean[["p_twice"]])} (\Sexpr{f2(csg$q10_vs_mean[["p_twice"]])}). The United
@@ -158,8 +166,8 @@ rw("Lower-tail response larger than mean", "Posterior probability, paired draws,
    paste0("ALD: $P \\ge 0.9$ for ", n90(ir, "p_h1_q10_lt_mean"), " of 28. GB: ", n90(irg, "p_h1_q10_lt_mean"),
           " of 28; average economy ", f2(vg$agg[["p_h1_avg_q10_lt_mean"]])))
 rw("$\\tau = 0.10$ system is stable", "Share of stable posterior draws",
-   paste0("ALD: median radius ", f2(res("radius.rds")$median_radius[1]), ". GB: ", p1(vg$global_info$share_stable[1]), "\\% of draws (median radius ",
-          f2(vg$global_info$median_radius[1]), ")"))
+   paste0("ALD: median radius ", f2(res("radius.rds")$median_radius[1]), ". GB: ", p1(gi$share_stable[1]),
+          "\\% of draws stable; all after projection"))
 rw("Ordering $\\tau = 0.10 < 0.25 < 0.50$", "Posterior probability, cumulated year-1 response",
    paste0("Holds for posterior medians; $P \\ge 0.9$ for ", n90(ir, "p_cum_ordered"), " (ALD), ",
           n90(irg, "p_cum_ordered"), " (GB) of 28"))
@@ -168,6 +176,8 @@ rw("Mean model $\\approx$ median system", "90\\% interval of the difference",
 rw("Network denser in the lower tail", "$P(\\text{TC}_{0.10} > \\text{TC}_{\\text{mean}})$; $P(> 2\\times)$",
    paste0("Holds: ", f2(cs$q10_vs_mean[["p_greater"]]), "; twice as dense: ", f2(cs$q10_vs_mean[["p_twice"]]),
           " (GB ", f2(csg$q10_vs_mean[["p_twice"]]), ")"))
+rw("Denser at $\\tau = 0.10$ than at the median", "$P(\\text{TC}_{0.10} > \\text{TC}_{0.50})$",
+   paste0("ALD ", f2(cs$q10_vs_q50[["p_greater"]]), "; GB ", f2(csg$q10_vs_q50[["p_greater"]])))
 rw("US is the largest net transmitter", "Posterior probability per model",
    paste0("Holds: $\\ge$ ", f2(min(cs$us_top)), " (GB $\\ge$ ", f2(min(csg$us_top)), ")"))
 rw("US net transmission doubles at $\\tau = 0.10$", "$P(\\text{NET}_{0.10} > 2\\,\\text{NET}_{\\text{mean}})$",

@@ -10,7 +10,10 @@ if (sampler == "gb") {
   gb <- readRDS("../results/model_gb.rds")$model
   stable_tau <- as.numeric(sub("q", "", names(model$global)))
   set.seed(571)
-  gb <- qbgvar_global(gb, draws = 1000, tau = stable_tau, cores = cores, verbose = FALSE)
+  ## QB_STAB=project projects explosive draws onto the stable region (qbgvar_global(stability = "project"),
+  ## QBGVAR >= 0.1.0.9000) instead of discarding them
+  stab <- Sys.getenv("QB_STAB", "trim")
+  gb <- qbgvar_global(gb, draws = 1000, tau = stable_tau, cores = cores, verbose = FALSE, stability = stab)
   model$global <- gb$global; ginfo <- gb$global_info; rm(gb); invisible(gc())
   print(ginfo)
 } else ginfo <- NULL
@@ -68,7 +71,7 @@ conn_sum <- list(
   usnet_q10_twice_mean = local({ a <- conn$us_net[conn$model == "q0.10"]; b <- conn$us_net[conn$model == "mean"]
     n <- min(length(a), length(b)); mean(a[1:n] > 2 * b[1:n]) }),
   draws = table(conn$model))
-saveRDS(list(irf = irf_tab, agg = agg, global_info = ginfo, conn_draws = conn, conn = conn_sum), if (sampler == "gb") "../results/validation_structural_gb.rds" else "../results/validation_structural.rds")
+saveRDS(list(irf = irf_tab, agg = agg, global_info = ginfo, conn_draws = conn, conn = conn_sum), if (sampler == "gb" && Sys.getenv("QB_STAB", "trim") == "project") "../results/validation_structural_gbproj.rds" else if (sampler == "gb") "../results/validation_structural_gb.rds" else "../results/validation_structural.rds")
 cat("IRF: countries with P >= 0.90\n")
 print(colSums(irf_tab[, 2:5] >= 0.90)); print(colSums(irf_tab[, 2:5] >= 0.95))
 print(irf_tab[irf_tab$response %in% c("US.y", "DE.y", "JP.y", "KR.y"), ], digits = 3)
