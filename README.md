@@ -16,10 +16,10 @@ Investment-at-Risk analysis. It is under active development (phase 3 of the plan
 | 4a | Growth-at-Risk densities (skewed t), expected shortfall/longrise, entropy, PIT tests, 3D figure | done |
 | 4b | GIRF and fan-chart graphics with bands, Excel export | done |
 | 4c | Out-of-sample evaluation, quantile backtests, conformal calibration (split, ACI) | done |
-| 4d | Generalized Bayes (Hardy-Korobilis) bands with HAC-calibrated learning rate | in review |
+| 4d | Generalized Bayes (Hardy-Korobilis) bands with HAC-calibrated learning rate | merged |
 | 5a | Vignette: a full analysis with the package data | merged |
-| 5b | CRAN preparation: examples, documentation, data encoding, cran-comments | in review |
-| 5c | R Journal article | planned |
+| 5b | CRAN preparation (version 0.1.0) | merged |
+| 5c | Journal of Statistical Software article | in progress |
 
 ## Quick start
 
