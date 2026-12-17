@@ -5,7 +5,7 @@ authors are listed as authors and copyright holders in DESCRIPTION.
 
 ## Test environments
 
-* Local: Ubuntu 24.04, R 4.3.3
+* Local: Ubuntu 24.04, R 4.3.3 (with the PDF manual)
 * GitHub Actions: ubuntu-latest (R devel, release, oldrel-1), windows-latest (release), macos-latest (release)
 
 ## R CMD check results
