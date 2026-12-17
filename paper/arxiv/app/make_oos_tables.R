@@ -1,93 +1,58 @@
-# Tables of the out-of-sample Growth-at-Risk evaluation (Section 10). Run from paper/arxiv:
-#   Rscript app/make_oos_tables.R [app/results/oos_direct.rds] [tag]
-suppressPackageStartupMessages(library(QBGVAR))
-args <- commandArgs(TRUE)
-x <- readRDS(if(length(args)) args[1] else "app/results/oos_direct.rds")
-tag <- if(length(args) >= 2) args[2] else ""      # a tag writes only the csv summaries, with the tag in their names
-tab <- if(nzchar(tag)) tempdir() else "tables"; res <- "app/results"
+# Tables of the out-of-sample Growth-at-Risk evaluation (Section 10), from the formal tests of
+# audit/audit_oos.R. Run from paper/arxiv, after
+#   Rscript app/oos_gar.R ...; Rscript app/oos_direct.R ...; Rscript app/oos_h4.R ...;
+#   Rscript app/oos_direct_bayes.R 4 app/results/oos_h4.rds app/results/oos_h4_d2000.rds 2000;
+#   Rscript audit/audit_oos.R app/results/oos_h4_d2000.rds
+x  <- readRDS("app/results/oos_h4_d2000.rds")
+te <- read.csv("audit/results/audit_oos.csv")
+bt <- read.csv("audit/results/audit_oos_bt.csv")
+wd <- read.csv("audit/results/audit_oos_width.csv", row.names = 1)
 f2 <- function(v) formatC(v, format = "f", digits = 2)
 qlab <- function(d){ d <- as.numeric(d); sprintf("%dQ%d", floor(d + 1e-9), round(4 * (d - floor(d + 1e-9))) + 1) }
-models <- c(qgvar = "QGVAR", bgvar = "BGVAR", bgvar_sv = "BGVAR-SV", direct = "Direct QR")
-vars <- dimnames(x$qgvar)[[1]]; tau <- x$tau; hor <- x$horizons; nO <- dim(x$qgvar)[3]
-ncal <- 10L; ev <- (ncal + 1):nO                     # the first 10 origins only feed the conformal calibration
-tick <- function(y, q, t) (y - q) * (t - (y < q))
+star <- function(p) ifelse(p < 0.01, "^{***}", ifelse(p < 0.05, "^{**}", ifelse(p < 0.1, "^{*}", "")))
+quant <- c(qgvar = "QGVAR", qgvar_s = "QGVAR-S", qgvar_d = "QGVAR-D")
+bench <- c(bgvar = "BGVAR", bgvar_sv = "BGVAR-SV", direct = "Direct")
+ncal <- 10L; nO <- length(x$origins)
 
-# conformal (split) calibration of every model, variable, horizon and level, with past errors only
-cal <- lapply(names(models), function(m){
-  q <- x[[m]]
-  for(v in vars) for(j in seq_along(hor)) for(k in seq_along(tau))
-    q[v, j, , k] <- conformal_quantiles(x$realized[v, j, ], x[[m]][v, j, , k], tau[k], method = "split", h = hor[j], min.cal = ncal)
-  q })
-names(cal) <- names(models)
-fc <- list(raw = x[names(models)], cal = cal)
-
-score <- function(type, m, j, k) {             # total tick loss over countries and evaluation origins
-  y <- x$realized[, j, ev]; q <- fc[[type]][[m]][, j, ev, k]; sum(tick(y, q, tau[k]), na.rm = TRUE) }
-dm <- function(type, m1, m2, j, k) {            # country-by-country Diebold-Mariano tests
-  t(sapply(vars, function(v){
-    r <- qs_compare(x$realized[v, j, ev], fc[[type]][[m1]][v, j, ev, k], fc[[type]][[m2]][v, j, ev, k], tau[k], h = hor[j])
-    c(r$dm, r$p.value) })) }
-rows <- list()
-for(type in c("raw", "cal")) for(j in seq_along(hor)) for(k in c(seq_along(tau), NA)){
-  ks <- if(is.na(k)) seq_along(tau) else k
-  s <- sapply(names(models), function(m) sum(sapply(ks, function(kk) score(type, m, j, kk))))
-  d <- if(!is.na(k)) dm(type, "qgvar", "bgvar_sv", j, k) else matrix(NA, 1, 2)
-  rows[[length(rows) + 1]] <- data.frame(type = type, h = hor[j], tau = if(is.na(k)) NA else tau[k],
-    t(s), r_bgvar = s["qgvar"] / s["bgvar"], r_sv = s["qgvar"] / s["bgvar_sv"], r_direct = s["qgvar"] / s["direct"],
-    dm_plus = sum(d[, 2] < 0.05 & d[, 1] < 0, na.rm = TRUE), dm_minus = sum(d[, 2] < 0.05 & d[, 1] > 0, na.rm = TRUE),
-    row.names = NULL)
-}
-agg <- do.call(rbind, rows)
-write.csv(agg, file.path(res, paste0("oos_qs_summary", tag, ".csv")), row.names = FALSE)
-
-lines <- c("\\begin{table}[t]\\centering\\small",
-  sprintf("\\caption{Out-of-sample quantile scores for output growth in %d economies, forecast origins %s to %s (the first %d origins only feed the calibration). Entries: total quantile score of the quantile GVAR, pooled over countries and origins, relative to the benchmark (below one favours the quantile GVAR). Calibrated: every model's quantiles are corrected by split conformal calibration with past forecast errors. DM$^{+}$ / DM$^{-}$: economies where the Diebold--Mariano test on the tick loss rejects at 5\\%% in favour of / against the quantile GVAR relative to BGVAR-SV. Rows ``avg'' sum the scores over the seven levels $0.05, \\dots, 0.95$.}\\label{tab:oos}",
-          length(vars), qlab(x$origins[ncal + 1]), qlab(tail(x$origins, 1)), ncal),
-  "\\begin{tabular}{llrrrrrrrrr}", "\\toprule",
-  " & & \\multicolumn{3}{c}{Raw} & \\multicolumn{5}{c}{Calibrated} \\\\",
-  "\\cmidrule(lr){3-5}\\cmidrule(lr){6-10}",
-  "$h$ & $\\tau$ & BGVAR & BGVAR-SV & Direct & BGVAR & BGVAR-SV & Direct & DM$^{+}$ & DM$^{-}$ \\\\", "\\midrule")
-sel <- function(type, h, t) agg[agg$type == type & agg$h == h & (if(is.na(t)) is.na(agg$tau) else (!is.na(agg$tau) & abs(agg$tau - t) < 1e-9)), ]
-for(h in hor){
-  for(t in c(0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95, NA)){
-    a <- sel("raw", h, t); b <- sel("cal", h, t)
-    lines <- c(lines, paste0(if(identical(t, 0.05)) h else "", " & ", if(is.na(t)) "avg" else t, " & ",
-      paste(c(f2(a$r_bgvar), f2(a$r_sv), f2(a$r_direct), f2(b$r_bgvar), f2(b$r_sv), f2(b$r_direct),
-              if(is.na(t)) c("", "") else c(b$dm_plus, b$dm_minus)), collapse = " & "), " \\\\"))
+qs_table <- function(type, label, what){
+  L <- c("\\begin{table}[t]\\centering\\footnotesize\\setlength{\\tabcolsep}{3pt}",
+    sprintf("\\caption{Out-of-sample quantile scores for output growth in 28 economies, %s forecasts, origins %s to %s. Entries: total quantile score of each quantile GVAR variant, pooled over economies and origins, relative to the benchmark in the column (below one favours the quantile GVAR). Stars: pooled Diebold--Mariano test of equal accuracy (loss differential summed over economies at each origin, Newey--West variance with bandwidth $h$), two-sided, $^{*}$ 10\\%%, $^{**}$ 5\\%%, $^{***}$ 1\\%%. Rows ``avg'' sum the scores over the seven levels $0.05, \\dots, 0.95$.%s}\\label{%s}",
+            what, qlab(x$origins[ncal + 1]), qlab(x$origins[nO]),
+            if(type == "cal") " All forecasts, benchmarks included, are corrected by split conformal calibration with past errors only." else "", label),
+    "\\begin{tabular}{ll*{9}{r}}", "\\toprule",
+    paste0(" & & ", paste(sprintf("\\multicolumn{3}{c}{%s}", quant), collapse = " & "), " \\\\"),
+    "\\cmidrule(lr){3-5}\\cmidrule(lr){6-8}\\cmidrule(lr){9-11}",
+    paste0("$h$ & $\\tau$ & ", paste(rep(c("BGVAR", "SV", "Direct"), 3), collapse = " & "), " \\\\"), "\\midrule")
+  for(h in x$horizons){
+    for(t in c(0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95, NA)){
+      cells <- unlist(lapply(names(quant), function(m) sapply(names(bench), function(b){
+        r <- te[te$type == type & te$h == h & te$model == m & te$bench == b &
+                (if(is.na(t)) is.na(te$tau) else (!is.na(te$tau) & abs(te$tau - t) < 1e-9)), ]
+        sprintf("$%s%s$", f2(r$ratio), star(r$p_dm)) })))
+      L <- c(L, paste0(if(identical(t, 0.05)) h else "", " & ", if(is.na(t)) "avg" else formatC(t, format = "f", digits = 2), " & ", paste(cells, collapse = " & "), " \\\\"))
+    }
+    if(h != tail(x$horizons, 1)) L <- c(L, "\\addlinespace")
   }
-  if(h != tail(hor, 1)) lines <- c(lines, "\\addlinespace")
+  c(L, "\\bottomrule", "\\end{tabular}", "\\end{table}")
 }
-lines <- c(lines, "\\bottomrule", "\\end{tabular}", "\\end{table}")
-writeLines(lines, file.path(tab, "oos_qs.tex"))
+writeLines(qs_table("cal", "tab:oos", "calibrated"), "tables/oos_qs.tex")
+writeLines(qs_table("raw", "tab:oosraw", "raw (uncalibrated)"), "tables/oos_qs_raw.tex")
 
-# backtests of one-step forecasts: average hit rate and number of economies where the test rejects at 5%
-bt <- list()
-for(type in c("raw", "cal")) for(m in names(models)) for(v in vars) for(t in c(0.05, 0.10, 0.95)){
-  k <- match(t, tau)
-  r <- tryCatch(quantile_backtest(x$realized[v, 1, ev], fc[[type]][[m]][v, 1, ev, k], t), error = function(e) NULL)
-  if(!is.null(r)) bt[[length(bt) + 1]] <- cbind(type = type, model = m, variable = v, r)
-}
-bt <- do.call(rbind, bt)
-write.csv(bt, file.path(res, paste0("oos_backtests", tag, ".csv")), row.names = FALSE)
 rej <- function(p) sum(p < 0.05, na.rm = TRUE)
-lines <- c("\\begin{table}[t]\\centering\\small",
-  sprintf("\\caption{Backtests of one-quarter-ahead quantile forecasts of output growth in %d economies, raw and after split conformal calibration: average hit rate and number of economies where the test rejects at 5\\%%. UC: Kupiec unconditional coverage; CC: Christoffersen conditional coverage; DQ: dynamic quantile test of Engle and Manganelli; QMZ: quantile Mincer--Zarnowitz test of Gaglianone et al.}\\label{tab:oosbt}", length(vars)),
-  "\\begin{tabular}{lllrrrrr}", "\\toprule", "$\\tau$ & Model & & Hit rate & UC & CC & DQ & QMZ \\\\", "\\midrule")
+models <- c(quant, bench)
+L <- c("\\begin{table}[t]\\centering\\footnotesize\\setlength{\\tabcolsep}{3.5pt}",
+  "\\caption{Backtests of calibrated quantile forecasts of output growth in 28 economies: average hit rate and number of economies in which the test rejects at 5\\%. UC: Kupiec unconditional coverage; CC: Christoffersen conditional coverage; DQ: dynamic quantile test of Engle and Manganelli. Four-quarter-ahead forecasts overlap, so their hits are serially correlated under correct specification and only the unconditional test is reported.}\\label{tab:oosbt}",
+  "\\begin{tabular}{ll*{6}{r}}", "\\toprule",
+  " & & \\multicolumn{4}{c}{$h = 1$} & \\multicolumn{2}{c}{$h = 4$} \\\\", "\\cmidrule(lr){3-6}\\cmidrule(lr){7-8}",
+  "$\\tau$ & Model & Hit rate & UC & CC & DQ & Hit rate & UC \\\\", "\\midrule")
 for(t in c(0.05, 0.10, 0.95)){
-  for(m in names(models)) for(type in c("raw", "cal")){
-    d <- bt[bt$model == m & bt$type == type & abs(bt$tau - t) < 1e-9, ]
-    lines <- c(lines, paste0(if(m == "qgvar" && type == "raw") t else "", " & ", if(type == "raw") models[[m]] else "",
-      " & ", if(type == "raw") "raw" else "calibrated", " & ", f2(mean(d$hit_rate)), " & ", rej(d$kupiec_p), " & ",
-      rej(d$cc_p), " & ", rej(d$dq_p), " & ", rej(d$gaglianone_p), " \\\\"))
+  for(m in names(models)){
+    d1 <- bt[bt$type == "cal" & bt$model == m & bt$h == 1 & abs(bt$tau - t) < 1e-9, ]
+    d4 <- bt[bt$type == "cal" & bt$model == m & bt$h == 4 & abs(bt$tau - t) < 1e-9, ]
+    L <- c(L, paste0(if(m == "qgvar") formatC(t, format = "f", digits = 2) else "", " & ", models[[m]], " & ", f2(mean(d1$hit_rate)), " & ", rej(d1$kupiec_p), " & ",
+                     rej(d1$cc_p), " & ", rej(d1$dq_p), " & ", f2(mean(d4$hit_rate)), " & ", rej(d4$kupiec_p), " \\\\"))
   }
-  if(t != 0.95) lines <- c(lines, "\\addlinespace")
+  if(t != 0.95) L <- c(L, "\\addlinespace")
 }
-lines <- c(lines, "\\bottomrule", "\\end{tabular}", "\\end{table}")
-writeLines(lines, file.path(tab, "oos_bt.tex"))
-# predictive spread: median 90% interval width relative to the realized standard deviation
-wid <- sapply(names(models), function(m) sapply(seq_along(hor), function(j)
-  median(apply(x[[m]][, j, ev, 7] - x[[m]][, j, ev, 1], 1, median, na.rm = TRUE) / apply(x$realized[, j, ev], 1, sd, na.rm = TRUE))))
-write.csv(wid, file.path(res, paste0("oos_width", tag, ".csv")))
-print(agg[, c("type", "h", "tau", "r_bgvar", "r_sv", "r_direct", "dm_plus", "dm_minus")], digits = 3)
-print(wid, digits = 3)
-print(aggregate(cbind(hit_rate, kupiec_p < 0.05, cc_p < 0.05, dq_p < 0.05, gaglianone_p < 0.05) ~ type + model + tau, bt, mean), digits = 2)
+writeLines(c(L, "\\bottomrule", "\\end{tabular}", "\\end{table}"), "tables/oos_bt.tex")
+print(round(wd, 2))

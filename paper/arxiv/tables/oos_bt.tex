@@ -1,35 +1,31 @@
-\begin{table}[t]\centering\small
-\caption{Backtests of one-quarter-ahead quantile forecasts of output growth in 28 economies, raw and after split conformal calibration: average hit rate and number of economies where the test rejects at 5\%. UC: Kupiec unconditional coverage; CC: Christoffersen conditional coverage; DQ: dynamic quantile test of Engle and Manganelli; QMZ: quantile Mincer--Zarnowitz test of Gaglianone et al.}\label{tab:oosbt}
-\begin{tabular}{lllrrrrr}
+\begin{table}[t]\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\caption{Backtests of calibrated quantile forecasts of output growth in 28 economies: average hit rate and number of economies in which the test rejects at 5\%. UC: Kupiec unconditional coverage; CC: Christoffersen conditional coverage; DQ: dynamic quantile test of Engle and Manganelli. Four-quarter-ahead forecasts overlap, so their hits are serially correlated under correct specification and only the unconditional test is reported.}\label{tab:oosbt}
+\begin{tabular}{ll*{6}{r}}
 \toprule
-$\tau$ & Model & & Hit rate & UC & CC & DQ & QMZ \\
+ & & \multicolumn{4}{c}{$h = 1$} & \multicolumn{2}{c}{$h = 4$} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-8}
+$\tau$ & Model & Hit rate & UC & CC & DQ & Hit rate & UC \\
 \midrule
-0.05 & QGVAR & raw & 0.01 & 11 & 11 & 1 & 22 \\
- &  & calibrated & 0.04 & 4 & 4 & 6 & 19 \\
- & BGVAR & raw & 0.03 & 5 & 8 & 5 & 15 \\
- &  & calibrated & 0.04 & 2 & 6 & 5 & 20 \\
- & BGVAR-SV & raw & 0.05 & 5 & 6 & 8 & 16 \\
- &  & calibrated & 0.04 & 4 & 6 & 7 & 19 \\
- & Direct QR & raw & 0.08 & 10 & 8 & 14 & 13 \\
- &  & calibrated & 0.04 & 3 & 1 & 5 & 19 \\
+0.05 & QGVAR & 0.04 & 4 & 4 & 6 & 0.02 & 20 \\
+ & QGVAR-S & 0.05 & 4 & 6 & 8 & 0.08 & 4 \\
+ & QGVAR-D & 0.04 & 3 & 5 & 5 & 0.05 & 2 \\
+ & BGVAR & 0.04 & 2 & 6 & 5 & 0.03 & 5 \\
+ & BGVAR-SV & 0.04 & 4 & 6 & 7 & 0.05 & 5 \\
+ & Direct & 0.04 & 3 & 1 & 5 & 0.06 & 3 \\
 \addlinespace
-0.1 & QGVAR & raw & 0.04 & 16 & 13 & 4 & 12 \\
- &  & calibrated & 0.10 & 6 & 4 & 3 & 5 \\
- & BGVAR & raw & 0.04 & 11 & 13 & 5 & 13 \\
- &  & calibrated & 0.09 & 2 & 6 & 7 & 5 \\
- & BGVAR-SV & raw & 0.08 & 9 & 11 & 8 & 9 \\
- &  & calibrated & 0.10 & 4 & 6 & 8 & 5 \\
- & Direct QR & raw & 0.14 & 11 & 13 & 12 & 8 \\
- &  & calibrated & 0.11 & 6 & 5 & 7 & 8 \\
+0.1 & QGVAR & 0.10 & 6 & 4 & 3 & 0.06 & 19 \\
+ & QGVAR-S & 0.11 & 4 & 5 & 5 & 0.12 & 5 \\
+ & QGVAR-D & 0.12 & 4 & 5 & 10 & 0.11 & 2 \\
+ & BGVAR & 0.09 & 2 & 6 & 7 & 0.07 & 7 \\
+ & BGVAR-SV & 0.10 & 4 & 6 & 8 & 0.10 & 5 \\
+ & Direct & 0.11 & 6 & 5 & 7 & 0.10 & 3 \\
 \addlinespace
-0.95 & QGVAR & raw & 1.00 & 22 & 22 & 0 & 27 \\
- &  & calibrated & 0.95 & 4 & 3 & 6 & 26 \\
- & BGVAR & raw & 0.99 & 15 & 15 & 0 & 23 \\
- &  & calibrated & 0.96 & 2 & 2 & 4 & 24 \\
- & BGVAR-SV & raw & 0.97 & 10 & 10 & 1 & 16 \\
- &  & calibrated & 0.95 & 2 & 1 & 5 & 22 \\
- & Direct QR & raw & 0.95 & 1 & 1 & 11 & 23 \\
- &  & calibrated & 0.96 & 2 & 2 & 4 & 27 \\
+0.95 & QGVAR & 0.95 & 4 & 3 & 6 & 0.98 & 16 \\
+ & QGVAR-S & 0.95 & 2 & 1 & 5 & 0.93 & 7 \\
+ & QGVAR-D & 0.96 & 1 & 2 & 6 & 0.96 & 3 \\
+ & BGVAR & 0.96 & 2 & 2 & 4 & 0.99 & 11 \\
+ & BGVAR-SV & 0.95 & 2 & 1 & 5 & 0.96 & 1 \\
+ & Direct & 0.96 & 2 & 2 & 4 & 0.95 & 2 \\
 \bottomrule
 \end{tabular}
 \end{table}

@@ -20,11 +20,20 @@ done
 Rscript mc/make_tables.R                                              # writes tables/ and figures/
 Rscript app/oos_gar.R 4 app/results/oos_gar.rds 500                  # Section 10, out-of-sample GaR
 Rscript app/oos_direct.R app/results/oos_gar.rds app/results/oos_direct.rds   # direct QR benchmark
-Rscript app/make_oos_tables.R
+Rscript app/oos_h4.R 4 app/results/oos_direct.rds app/results/oos_h4.rds 500   # QGVAR-S and QGVAR-D (Section 6.3)
+Rscript app/oos_direct_bayes.R 4 app/results/oos_h4.rds app/results/oos_h4_d2000.rds 2000  # QGVAR-D, longer runs
 Rscript app/oos_gar.R 4 app/results/oos_gar_small.rds 500 y,Dp,eq     # smaller specification (text of Section 10)
+# statistical validation (Appendix C)
+Rscript audit/audit_props.R                                           # Propositions 1-3: Gibbs vs MH, closed forms, oracle simulation
+Rscript audit/audit_mc.R                                              # significance of every Monte Carlo comparison
+Rscript audit/audit_conv.R 4 5                                        # R-hat, ESS, Geweke for the MC and the 28-economy system
+Rscript audit/audit_chainlen.R 4                                      # sensitivity of the forecasts to the run length
+Rscript audit/audit_chainlen.R 4 2000 direct
+Rscript audit/audit_oos.R app/results/oos_h4_d2000.rds                # pooled DM, Giacomini-White, backtests
+Rscript app/make_oos_tables.R                                         # writes the Section 10 tables
 latexmk -pdf main.tex
 ```
 
 Every replication uses a fixed seed, so the tables are reproduced exactly on the same platform. The raw
 replication results (`.rds`, about 13 MB) are not committed; `mc/results/*.csv` keep the summaries behind
-the tables.
+the tables, and `audit/results/*.csv` the results of the validation tests.
