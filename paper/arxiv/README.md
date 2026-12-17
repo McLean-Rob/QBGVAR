@@ -36,7 +36,7 @@ Rscript stab/make_stab_tables.R                                       # writes T
 Rscript app/oos_proj.R 4 app/results/oos_h4_d2000.rds app/results/oos_proj.rds 200   # QGVAR-P (Section 6.4) out of sample
 Rscript audit/audit_oos.R app/results/oos_proj.rds _proj              # DM/GW/backtests for QGVAR-P
 Rscript audit/audit_oos.R app/results/oos_proj.rds _proj_g4 US,DE,GB,JP
-Rscript audit/audit_contract.R                                        # Proposition 6, uniform contraction bound
+Rscript audit/audit_contract.R                                        # Proposition 5, uniform contraction bound
 latexmk -pdf main.tex
 ```
 
