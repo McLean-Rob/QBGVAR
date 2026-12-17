@@ -1,0 +1,23 @@
+\begin{table}[t]\centering\small
+\caption{Mean absolute error of predictive quantiles against the true conditional quantiles, averaged over the six variables (and, in the second block, for growth alone) and the replications: distributional simulation of the quantile GVAR (QGVAR) and Gaussian predictive distribution of the mean BGVAR. Ratio below one favours the quantile GVAR.}\label{tab:mc3}
+\begin{tabular}{llrrrrrrrrr}
+\toprule
+ & & \multicolumn{3}{c}{$h = 1$} & \multicolumn{3}{c}{$h = 4$} & \multicolumn{3}{c}{$h = 8$} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}
+Design & Quantile & QGVAR & BGVAR & Ratio & QGVAR & BGVAR & Ratio & QGVAR & BGVAR & Ratio \\
+\midrule
+Downside risk & 0.05 & 0.12 & 0.09 & 1.33 & 0.11 & 0.09 & 1.19 & 0.11 & 0.09 & 1.18 \\
+ & 0.5 & 0.07 & 0.06 & 1.11 & 0.07 & 0.07 & 1.01 & 0.07 & 0.07 & 1.00 \\
+ & 0.95 & 0.11 & 0.08 & 1.43 & 0.10 & 0.09 & 1.14 & 0.10 & 0.09 & 1.11 \\
+\quad growth $g$ only & 0.05 & 0.21 & 0.21 & 1.00 & 0.13 & 0.12 & 1.09 & 0.12 & 0.10 & 1.20 \\
+ & 0.5 & 0.08 & 0.07 & 1.10 & 0.05 & 0.06 & 0.92 & 0.05 & 0.06 & 0.87 \\
+ & 0.95 & 0.13 & 0.13 & 1.02 & 0.08 & 0.10 & 0.81 & 0.07 & 0.10 & 0.77 \\
+Threshold & 0.05 & 0.40 & 0.37 & 1.07 & 0.32 & 0.28 & 1.16 & 0.24 & 0.22 & 1.14 \\
+ & 0.5 & 0.18 & 0.18 & 0.97 & 0.14 & 0.16 & 0.83 & 0.13 & 0.15 & 0.83 \\
+ & 0.95 & 0.27 & 0.33 & 0.81 & 0.18 & 0.28 & 0.65 & 0.14 & 0.27 & 0.52 \\
+Linear & 0.05 & 0.11 & 0.08 & 1.40 & 0.09 & 0.07 & 1.24 & 0.09 & 0.07 & 1.24 \\
+ & 0.5 & 0.07 & 0.06 & 1.16 & 0.06 & 0.05 & 1.07 & 0.05 & 0.05 & 1.04 \\
+ & 0.95 & 0.11 & 0.07 & 1.45 & 0.09 & 0.07 & 1.23 & 0.09 & 0.07 & 1.25 \\
+\bottomrule
+\end{tabular}
+\end{table}
