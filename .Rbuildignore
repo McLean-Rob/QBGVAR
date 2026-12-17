@@ -5,3 +5,5 @@
 ^dev$
 ^CONTRIBUTING\.md$
 ^cran-comments\.md$
+^vignettes/QBGVAR\.Rmd\.orig$
+^vignettes/precompile\.R$

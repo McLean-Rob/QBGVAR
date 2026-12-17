@@ -17,7 +17,7 @@ Investment-at-Risk analysis. It is under active development (phase 3 of the plan
 | 4b | GIRF and fan-chart graphics with bands, Excel export | done |
 | 4c | Out-of-sample evaluation, quantile backtests, conformal calibration (split, ACI) | done |
 | 4d | Generalized Bayes (Hardy-Korobilis) bands with HAC-calibrated learning rate | in review |
-| 5a | Vignette | in review |
+| 5a | Vignette: a full analysis with the package data | merged |
 | 5b | CRAN preparation: examples, documentation, data encoding, cran-comments | in review |
 | 5c | R Journal article | planned |
 
@@ -88,7 +88,7 @@ qs_compare(y, q_model, q_benchmark, tau = 0.05, h = 1)   # QS ratio and Diebold-
 
 ```r
 model_gb <- qbgvar(eerData, W.trade0012, tau = c(0.05, 0.5, 0.95), inference = "gb")
-model_gb$quantile$US[["0.05"]]$eta    # calibrated learning rate of each equation
+model_gb$quantile$US[["q0.05"]]$eta    # calibrated learning rate of each equation
 ```
 
 The asymmetric Laplace likelihood gives credible bands that are too narrow. `inference = "gb"` uses the
@@ -137,8 +137,13 @@ are extended until R-hat <= 1.01 and ESS >= 400 for every coefficient.
 
 ```r
 # install.packages("remotes")
-remotes::install_github("<owner>/QBGVAR")
+remotes::install_github("McLean-Rob/QBGVAR", build_vignettes = TRUE)
+vignette("QBGVAR")
 ```
+
+The vignette goes through a complete analysis with the package data: estimation and diagnostics,
+generalized Bayes bands, impulse responses, spillovers, distributional scenarios, Growth-at-Risk
+densities, out-of-sample evaluation with conformal calibration, dynamic connectedness and Excel export.
 
 Building from source needs a C++ toolchain: Rtools on Windows, Xcode command line tools on macOS.
 
