@@ -12,6 +12,17 @@
 #' @param layout \code{"overlay"} (models overlaid in each response panel) or \code{"grid"} (response x model).
 #' @param ... Not used.
 #' @return A \code{ggplot} object.
+#' @examples
+#' \donttest{
+#' data(testdata)
+#' growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+#' model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+#'                 mean.model = FALSE, verbose = FALSE)
+#' model <- qbgvar_global(model, draws = 100, verbose = FALSE)
+#' shock <- get_shockinfo("girf"); shock$shock <- "US.stir"
+#' resp <- irf(model, n.ahead = 8, shockinfo = shock, verbose = FALSE)
+#' if(requireNamespace("ggplot2", quietly = TRUE)) plot(resp, responses = "EA.y")
+#' }
 #' @export
 plot.qbgvar.irf <- function(x, responses = NULL, shock = NULL, models = NULL, bands = NULL,
                             layout = c("overlay", "grid"), ...){
@@ -55,6 +66,15 @@ plot.qbgvar.irf <- function(x, responses = NULL, shock = NULL, models = NULL, ba
 #' @param probs Band limits, from the outer to the inner band (paired symmetrically).
 #' @param ... Not used.
 #' @return A \code{ggplot} object.
+#' @examples
+#' \donttest{
+#' data(testdata)
+#' growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+#' model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+#'                 mean.model = FALSE, verbose = FALSE)
+#' sim <- qsimulate(model, shock = "US.stir", theta = 0.9, n.ahead = 4, draws = 50, paths = 20)
+#' if(requireNamespace("ggplot2", quietly = TRUE)) plot(sim, response = "EA.y")
+#' }
 #' @export
 plot.qbgvar.sim <- function(x, response = NULL, scenario = NULL, probs = c(0.05, 0.16), ...){
   if(!requireNamespace("ggplot2", quietly = TRUE)) stop("Package 'ggplot2' is needed for this plot.")
@@ -93,6 +113,16 @@ plot.qbgvar.sim <- function(x, response = NULL, scenario = NULL, probs = c(0.05,
 #' @param q Output of \code{\link{qq_surface}}.
 #' @param horizon Horizon to plot (default: the first).
 #' @return A \code{ggplot} object.
+#' @examples
+#' \donttest{
+#' data(testdata)
+#' growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+#' model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+#'                 mean.model = FALSE, verbose = FALSE)
+#' qq <- qq_surface(model, shock = "US.stir", response = "EA.y", theta = c(0.25, 0.75),
+#'                  tau = c(0.25, 0.75), horizon = 2, draws = 50, paths = 20)
+#' if(requireNamespace("ggplot2", quietly = TRUE)) plot_qq_surface(qq)
+#' }
 #' @export
 plot_qq_surface <- function(q, horizon = NULL){
   if(!requireNamespace("ggplot2", quietly = TRUE)) stop("Package 'ggplot2' is needed for this plot.")
@@ -114,6 +144,17 @@ plot_qq_surface <- function(q, horizon = NULL){
 #' @param x Output of \code{\link{connectedness}}.
 #' @param model Model to plot (default: the first).
 #' @return A \code{ggplot} object.
+#' @examples
+#' \donttest{
+#' data(testdata)
+#' growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+#' model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+#'                 mean.model = FALSE, verbose = FALSE)
+#' model <- qbgvar_global(model, draws = 100, verbose = FALSE)
+#' fe <- gfevd(model, n.ahead = 8, verbose = FALSE)
+#' spill <- connectedness(fe, by = "country")
+#' if(requireNamespace("ggplot2", quietly = TRUE)) plot_spillover(spill, model = "q0.50")
+#' }
 #' @export
 plot_spillover <- function(x, model = NULL){
   if(!requireNamespace("ggplot2", quietly = TRUE)) stop("Package 'ggplot2' is needed for this plot.")
@@ -147,6 +188,19 @@ plot_spillover <- function(x, model = NULL){
 #' @param file Path of the \code{.xlsx} file.
 #' @param overwrite Overwrite an existing file.
 #' @return Invisibly, the names of the sheets written.
+#' @examples
+#' \donttest{
+#' data(testdata)
+#' growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+#' model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+#'                 mean.model = FALSE, verbose = FALSE)
+#' model <- qbgvar_global(model, draws = 100, verbose = FALSE)
+#' shock <- get_shockinfo("girf"); shock$shock <- "US.stir"
+#' resp <- irf(model, n.ahead = 8, shockinfo = shock, verbose = FALSE)
+#' file <- tempfile(fileext = ".xlsx")
+#' if(requireNamespace("openxlsx", quietly = TRUE) || requireNamespace("writexl", quietly = TRUE))
+#'   export_excel(irf = resp, file = file)
+#' }
 #' @export
 export_excel <- function(..., file, overwrite = TRUE){
   objs <- list(...)

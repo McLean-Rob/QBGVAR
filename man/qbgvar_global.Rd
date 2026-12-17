@@ -56,3 +56,13 @@ The resulting system describes the economy when every equation is at its \eqn{\t
 if the economy stays in its \eqn{\tau} tail"; for horizons beyond one they are not the
 \eqn{\tau}-quantile of the future distribution, because quantiles do not compose linearly.
 }
+\examples{
+\donttest{
+data(testdata)
+growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+                mean.model = FALSE, verbose = FALSE)
+model <- qbgvar_global(model, draws = 100, verbose = FALSE)
+names(model$global)
+}
+}

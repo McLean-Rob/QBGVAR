@@ -1,4 +1,5 @@
 QBGVAR 0.0.0.9000 (development)
+- CRAN preparation: runnable examples for every exported function (MCMC examples in \donttest, about 95 s in total), \value for get_shockinfo() and add_shockinfo(), the metadata of monthlyData in ASCII (no more marked UTF-8 strings), cran-comments.md.
 - New vignette ("QBGVAR"): a full analysis with the package data, from estimation to Excel export. It is knitted ahead of time (vignettes/precompile.R), so building the package does not rerun the MCMC.
 - New qbgvar(inference = "gb"): generalized Bayes quantile regression (Hardy and Korobilis) for every country, equation and quantile. The learning rate eta is calibrated by matching the Laplace posterior variances to a sandwich with a Gaussian-kernel curvature estimate and a Newey-West score covariance (control$hac.lags), in logs so that it stays stable with collinear regressors; the posterior is sampled with the Kozumi-Kobayashi Gibbs sampler at scale 1/eta. The calibrated eta is stored per equation. qbgvar_oos() and rolling connectedness_dynamic() re-estimate with the same inference.
 - bqr_sampler() gains fixed_sigma; parameters held fixed are left out of R-hat and ESS.

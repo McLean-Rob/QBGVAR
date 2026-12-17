@@ -18,6 +18,12 @@ Converts a big input matrix to an appropriate list for use of \code{bgvar}.
 \details{
 Note the naming convention. Columns should indicate entity and variable name, separated by a dot, e.g. \code{US.y}.
 }
+\examples{
+data(testdata)
+m <- list_to_matrix(testdata)
+l <- matrix_to_list(m)
+names(l)
+}
 \seealso{
 \code{\link{bgvar}} for estimation of a \code{bgvar} object.
 }

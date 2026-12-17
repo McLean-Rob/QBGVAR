@@ -11,11 +11,19 @@ get_shockinfo(ident="chol", nr_rows=1)
 
 \item{nr_rows}{Number of rows in the created dataframe.}
 }
+\value{
+A data frame with one row per shock, to be completed and passed to \code{irf}.
+}
 \description{
 Creates dummy \code{shockinfo} argument for appropriate use in  \code{irf} function.
 }
 \details{
 Depending on the identification scheme a different \code{shockinfo} argument in the \code{irf} function is needed. To handle this convenient, an appropriate data.frame with is created with this function.
+}
+\examples{
+shockinfo <- get_shockinfo("girf")
+shockinfo$shock <- "US.stir"
+shockinfo
 }
 \seealso{
 \code{\link{irf}}

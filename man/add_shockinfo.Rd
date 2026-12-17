@@ -26,11 +26,20 @@ prob=NULL, scale=NULL, global=NULL, horizon.fillup=TRUE)
 
 \item{horizon.fillup}{Default set to \code{TRUE}, horizon specified up to given horizon. Otherwise just one specific horizon is restricted.}
 }
+\value{
+The \code{shockinfo} data frame with the new restrictions added.
+}
 \description{
 Adds automatically rows to 'shockinfo' data.frame for appropriate use in \code{irf}.
 }
 \details{
 This is only possible for sign restriction, hence if \code{ident="sign"} in \code{get_shockinfo()}.
+}
+\examples{
+shockinfo <- get_shockinfo("sign")
+shockinfo <- add_shockinfo(shockinfo, shock = "US.stir", restriction = c("US.y", "US.Dp"),
+                           sign = c("<", "<"), horizon = c(1, 1), prob = 1, scale = 1)
+shockinfo
 }
 \seealso{
 \code{\link{irf}}

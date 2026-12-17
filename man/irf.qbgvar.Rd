@@ -41,3 +41,15 @@ Generalized impulse responses (\code{get_shockinfo("girf")}) for individual vari
 in C++ for the requested shocks only, with the same definition as \code{irf.bgvar} (unit impact on the
 shocked variable times \code{scale}); other identification schemes use \code{irf.bgvar} for each model.
 }
+\examples{
+\donttest{
+data(testdata)
+growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+                mean.model = FALSE, verbose = FALSE)
+model <- qbgvar_global(model, draws = 100, verbose = FALSE)
+shock <- get_shockinfo("girf"); shock$shock <- "US.stir"
+resp <- irf(model, n.ahead = 8, shockinfo = shock, verbose = FALSE)
+head(as.data.frame(resp))
+}
+}

@@ -18,6 +18,14 @@ No return value.
 \description{
 Output gives model information as well as some descriptive statistics on convergence properties, likelihood, serial autocorrelation in the errors and the average pairwise autocorrelation of cross-country residuals.
 }
+\examples{
+\donttest{
+data(testdata)
+model <- bgvar(Data = testdata, W = W.test, draws = 100, burnin = 100, plag = 1, prior = "SSVS",
+               eigen = TRUE, verbose = FALSE)
+summary(model)
+}
+}
 \seealso{
 \code{\link{bgvar}} to estimate a \code{bgvar} object.
 \code{\link{avg.pair.cc}} to compute average pairwise cross-country correlation of cross-country residuals separately.

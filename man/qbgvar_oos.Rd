@@ -59,3 +59,14 @@ simulated as in \code{\link{qforecast}}. With \code{refit.every = k} the models 
 each origin). The estimation of all refit origins runs in parallel over origins, countries and
 quantiles.
 }
+\examples{
+\donttest{
+data(testdata)
+growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+                mean.model = FALSE, verbose = FALSE)
+oos <- qbgvar_oos(model, variables = "US.y", start = 55, refit.every = 5, draws = 100, burnin = 100,
+                  verbose = FALSE)
+oos
+}
+}

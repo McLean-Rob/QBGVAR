@@ -38,6 +38,18 @@ over shocks and averaged over responses within each country, so rows still sum t
 Applied to the fixed-quantile systems this gives quantile connectedness in the sense of Ando,
 Greenwood-Nimmo and Shin (2022).
 }
+\examples{
+\donttest{
+data(testdata)
+growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+                mean.model = FALSE, verbose = FALSE)
+model <- qbgvar_global(model, draws = 100, verbose = FALSE)
+fe <- gfevd(model, n.ahead = 8, verbose = FALSE)
+spill <- connectedness(fe, by = "country")
+spill$tables$q0.50
+}
+}
 \references{
 Ando, T., Greenwood-Nimmo, M. and Y. Shin (2022) Quantile connectedness: modeling tail behavior in the
 topology of financial networks. \emph{Management Science}, 68(4), 2401-2431.

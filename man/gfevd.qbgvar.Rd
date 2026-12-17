@@ -45,3 +45,14 @@ An object of class \code{qbgvar.gfevd}: a list with one array per model in \code
 \description{
 Computes the GFEVD of the mean model and of each fixed-quantile global system.
 }
+\examples{
+\donttest{
+data(testdata)
+growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+                mean.model = FALSE, verbose = FALSE)
+model <- qbgvar_global(model, draws = 100, verbose = FALSE)
+fe <- gfevd(model, n.ahead = 8, verbose = FALSE)
+head(as.data.frame(fe))
+}
+}

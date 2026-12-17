@@ -692,6 +692,13 @@ print.bgvar<-function(x, ...){
 #' \code{\link{avg.pair.cc}} to compute average pairwise cross-country correlation of cross-country residuals separately.
 #' \code{\link{resid.corr.test}} to compute F-test on first-order autocorrelation of cross-country residuals separately.
 #' @author Maximilian Boeck
+#' @examples
+#' \donttest{
+#' data(testdata)
+#' model <- bgvar(Data = testdata, W = W.test, draws = 100, burnin = 100, plag = 1, prior = "SSVS",
+#'                eigen = TRUE, verbose = FALSE)
+#' summary(model)
+#' }
 #' @export
 summary.bgvar <- function(object, ...){
   if(!inherits(object, "bgvar")) {stop("Please provide a `bgvar` object.")}

@@ -38,3 +38,15 @@ Generalized impulse responses with posterior bands for the mean model and each q
 model (ggplot2). The line is the posterior median and the bands are posterior percentiles, so the median
 lies inside the bands but is not necessarily centred.
 }
+\examples{
+\donttest{
+data(testdata)
+growth <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+model <- qbgvar(growth, W.test, tau = c(0.25, 0.5, 0.75), draws = 200, burnin = 200, chains = 1,
+                mean.model = FALSE, verbose = FALSE)
+model <- qbgvar_global(model, draws = 100, verbose = FALSE)
+shock <- get_shockinfo("girf"); shock$shock <- "US.stir"
+resp <- irf(model, n.ahead = 8, shockinfo = shock, verbose = FALSE)
+if(requireNamespace("ggplot2", quietly = TRUE)) plot(resp, responses = "EA.y")
+}
+}

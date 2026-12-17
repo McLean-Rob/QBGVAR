@@ -24,6 +24,18 @@ Reads a spreadsheet from excel and converts it to a list for use of \code{bgvar}
 \details{
 Note that each sheet has to be named for a respective country. Column names are used as variable names. Reader uses the \code{readxl} R package, hence additional arguments can be passed to the function. Furthermore, if \code{first_column_as_time=TRUE} then the column name has also to be time.
 }
+\examples{
+\donttest{
+if(requireNamespace("writexl", quietly = TRUE)){
+  data(testdata)
+  file <- tempfile(fileext = ".xlsx")
+  dates <- format(seq(as.Date("1995-01-01"), by = "quarter", length.out = nrow(testdata$US)))
+  writexl::write_xlsx(lapply(testdata, function(x) data.frame(time = dates, x)), file)
+  l <- excel_to_list(file)
+  names(l)
+}
+}
+}
 \seealso{
 \code{\link{bgvar}} for estimation of a \code{bgvar} object.
 }
