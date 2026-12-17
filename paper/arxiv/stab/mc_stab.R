@@ -44,12 +44,12 @@ one_rep <- function(seed){
               cores = 1, seed = seed, verbose = FALSE)
   p <- project_stable(m, steps = 7L, cores = 1L)
   gr <- qbgvar_global(m, draws = 500, eigen = FALSE, tau = taus, verbose = FALSE)
-  gp <- qbgvar_global(p$m, draws = 500, eigen = FALSE, tau = taus, verbose = FALSE)
+  gp <- qbgvar_global(p$m, draws = ndraws(p$m), eigen = FALSE, tau = taus, verbose = FALSE)
   res <- list()
   for(t in taus){
     nm <- tau_names(m)[match(t, m$tau)]; rad <- p$radius_before[, nm]; st <- which(rad < 1)
     for(meth in c("raw", "trim", "project")){
-      a <- switch(meth, raw = mult(gr, nm, seq_len(500)), project = mult(gp, nm, seq_len(500)),
+      a <- switch(meth, raw = mult(gr, nm, seq_len(500)), project = mult(gp, nm, seq_len(ndraws(p$m))),
                   trim = if(length(st) >= 10) mult(gr, nm, st) else NULL)
       s <- summ_mult(a)
       res[[length(res) + 1]] <- if(is.null(s)) data.frame(seed = seed, tau = t, method = meth, h = NA, abs_err = NA, cover = NA, stable = mean(rad < 1))
@@ -62,13 +62,13 @@ one_rep <- function(seed){
   pr <- list()
   for(meth in c("raw", "project")){
     mm <- if(meth == "raw") m else p$m
-    q <- qforecast(mm, colnames(m$xglobal), horizons = hs, origins = nrow(m$xglobal), draws = 500, paths = 20,
+    q <- qforecast(mm, colnames(m$xglobal), horizons = hs, origins = nrow(m$xglobal), draws = ndraws(mm), paths = 20,
                    probs = probs, seed = seed, cores = 1, verbose = FALSE)$quantiles[, , 1, ]
     pr[[meth]] <- data.frame(seed = seed, method = meth, h = rep(hs, each = 6 * length(probs)),
                              p = rep(rep(probs, each = 6), length(hs)), err = abs(as.vector(aperm(q - tq, c(1, 3, 2)))))
   }
   list(mult = do.call(rbind, res), pred = do.call(rbind, pr),
-       info = data.frame(seed = seed, tau = probs, stable = colMeans(p$radius_before < 1),
+       info = data.frame(seed = seed, tau = probs, stable = colMeans(p$radius_before < 1), kept = length(p$keep) / 500,
                          projected = colMeans(p$lambda < 1), lambda_med = apply(p$lambda, 2, median), kappa = mean(p$kappa < 1)))
 }
 res <- parallel::mclapply(9000 + seq_len(R), function(s) tryCatch(one_rep(s), error = function(e) conditionMessage(e)), mc.cores = cores)

@@ -32,7 +32,7 @@ for(r in seq_along(refits)){
               cores = cores, seed = 11 + r, verbose = FALSE)
   p <- project_stable(m, rho_bar = rho_bar, steps = 6L, cores = cores, check = FALSE)
   ms <- p$m; ms$xglobal <- X
-  fc <- qforecast(ms, gv, horizons = hor, origins = os, draws = draws, paths = 20, probs = probs,
+  fc <- qforecast(ms, gv, horizons = hor, origins = os, draws = ndraws(ms), paths = 20, probs = probs,
                   seed = 11 + r, cores = cores, verbose = FALSE)
   qp[, , match(os, origins), ] <- fc$quantiles
   st <- qforecast(ms, colnames(X), horizons = c(12, 24), origins = refits[r], draws = 100, paths = 20,
@@ -40,7 +40,7 @@ for(r in seq_along(refits)){
   iqr <- st[, , 1, 2] - st[, , 1, 1]
   info[[r]] <- data.frame(window = r, tau = probs, stable_before = colMeans(p$radius_before < rho_bar),
                           projected = colMeans(p$lambda < 1), lambda_med = apply(p$lambda, 2, median),
-                          kappa_shrunk = mean(p$kappa < 1), iqr24_12 = max(iqr[, 2] / iqr[, 1]))
+                          kept = length(p$keep) / draws, kappa_shrunk = mean(p$kappa < 1), iqr24_12 = max(iqr[, 2] / iqr[, 1]))
   message(sprintf("window %d of %d: projected %s, IQR24/IQR12 max %.2f (%.1f min)", r, length(refits),
                   paste(round(info[[r]]$projected, 2), collapse = "/"), info[[r]]$iqr24_12[1],
                   as.numeric(difftime(Sys.time(), t0, units = "mins"))))
