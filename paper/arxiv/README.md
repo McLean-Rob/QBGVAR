@@ -31,6 +31,12 @@ Rscript audit/audit_chainlen.R 4                                      # sensitiv
 Rscript audit/audit_chainlen.R 4 2000 direct
 Rscript audit/audit_oos.R app/results/oos_h4_d2000.rds                # pooled DM, Giacomini-White, backtests
 Rscript app/make_oos_tables.R                                         # writes the Section 10 tables
+for f in 0.5 0.9 0.95; do Rscript stab/mc_stab.R 300 4 stab/results/mc_stab_$f.rds $f; done   # Section 9.8, stability projection MC
+Rscript stab/make_stab_tables.R                                       # writes Table 8
+Rscript app/oos_proj.R 4 app/results/oos_h4_d2000.rds app/results/oos_proj.rds 200   # QGVAR-P (Section 6.4) out of sample
+Rscript audit/audit_oos.R app/results/oos_proj.rds _proj              # DM/GW/backtests for QGVAR-P
+Rscript audit/audit_oos.R app/results/oos_proj.rds _proj_g4 US,DE,GB,JP
+Rscript audit/audit_contract.R                                        # Proposition 5, uniform contraction bound
 latexmk -pdf main.tex
 ```
 
