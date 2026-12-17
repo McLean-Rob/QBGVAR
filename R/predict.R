@@ -2,6 +2,7 @@
 #' @title Predictions
 #' @description A function that computes predictions and conditional predictions based on a object of class \code{bgvar}.
 #' @details Predictions are performed up to an horizon of \code{n.ahead}. Note that conditional forecasts need a fully identified system. Therefore this function utilizes short-run restrictions via the Cholesky decomposition on the global solution of the variance-covariance matrix of the Bayesian GVAR.
+#' The recursion starts from the last observation \eqn{T}, so horizon \eqn{h} is the forecast of \eqn{y_{T+h}}. BGVAR 2.7.0 started from the lags of the last observation, so its horizon \eqn{h} corresponded to \eqn{y_{T+h-1}} (horizon 1 was the in-sample fit of \eqn{y_T}); forecasts of this package therefore differ from those of BGVAR 2.7.0.
 #' @param object An object of class \code{bgvar}.
 #' @param ... Additional arguments.
 #' @param n.ahead Forecast horizon.
@@ -105,6 +106,11 @@ predict.bgvar <- function(object, ..., n.ahead=1, constr=NULL, constr_sd=NULL, q
   Xn <- Xn[(pmax+1):Traw,,drop=FALSE]
   Yn <- Yn[(pmax+1):Traw,,drop=FALSE]
   if(trend) Xn <- cbind(Xn,seq(1,bigT))
+  # State at the forecast origin: the last pmax observations (y_T, ..., y_{T-pmax+1}), the constant and,
+  # with a trend, its next value. BGVAR 2.7.0 used Xn[bigT,], the lags of the last observation, so its
+  # first step was the fit of y_T rather than the forecast of y_{T+1}.
+  z_origin <- c(as.vector(t(xglobal[Traw:(Traw-pmax+1),,drop=FALSE])), 1)
+  if(trend) z_origin <- c(z_origin, bigT+1)
   
   pred_store <- array(NA,dim=c(thindraws,bigK,n.ahead))
   # start loop here
@@ -119,7 +125,7 @@ predict.bgvar <- function(object, ..., n.ahead=1, constr=NULL, constr_sd=NULL, q
     Ginv    <- Ginv_large[,,irep]
     Sig_t   <- Ginv%*%(S_large[,,irep])%*%t(Ginv)
     Sig_t   <- as.matrix(Sig_t)
-    zt      <- Xn[bigT,]
+    zt      <- z_origin
     z1      <- zt
     Mean00  <- zt
     Sigma00 <- matrix(0,nkk,nkk)

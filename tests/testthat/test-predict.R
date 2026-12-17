@@ -40,3 +40,19 @@ test_that("forecasting validates quantiles and conditional matrix dimensions", {
                        constr_sd = matrix(0, 2, 4), verbose = FALSE),
                "dimensions of 'constr_sd'")
 })
+
+test_that("the first forecast step starts from the last observation", {
+  skip_on_cran()
+  data(testdata)
+  d <- lapply(testdata, function(x) ts(100 * diff(x), start = c(1995, 2), frequency = 4))
+  set.seed(1)
+  m <- bgvar(Data = d, W = W.test, plag = 1, draws = 300, burnin = 300, prior = "NG", SV = FALSE,
+             eigen = FALSE, verbose = FALSE)
+  p <- predict(m, n.ahead = 1, save.store = TRUE, verbose = FALSE)
+  mu <- colMeans(p$pred_store[, , 1])
+  x <- m$xglobal; Tn <- nrow(x); A <- m$stacked.results$A_large
+  cond_mean <- function(row) rowMeans(sapply(seq_len(dim(A)[3]), function(i) A[, , i] %*% c(x[row, ], 1)))
+  # the predictive mean of step 1 is E[y_{T+1} | y_T] (up to simulation noise), not E[y_T | y_{T-1}]
+  expect_lt(max(abs(mu - cond_mean(Tn))), max(abs(mu - cond_mean(Tn - 1))))
+  expect_lt(max(abs(mu - cond_mean(Tn))), 0.5 * max(abs(cond_mean(Tn) - cond_mean(Tn - 1))))
+})
