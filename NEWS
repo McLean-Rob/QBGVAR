@@ -1,6 +1,7 @@
 QBGVAR (development version)
 - DESCRIPTION: ORCID of the maintainer.
 - New qbgvar_direct(): direct Bayesian quantile projections of y_{t+h} on the domestic and star variables at t, on expanding windows, with the sampler, prior and inference scheme of the model. It needs no simulation and no stable global system, and returns a qbgvar.oos object for evaluate_oos() and qs_compare().
+- New qbgvar_global(stability = "project"): a posterior projection onto the stable region of the fixed-quantile systems, instead of discarding explosive draws at every level. Draws whose median system is explosive are dropped (median = "drop"; the bgvar rule at tau = 0.5 only), or scaled toward zero when fewer than max(10, min_keep * draws) remain or with median = "scale"; explosive draws at other levels are moved toward the same draw at the median by the largest stable factor found by bisection (rho_bar, steps). Each slope change is offset in the intercept, so the fitted quantile at the sample mean is unchanged and only the dynamics move. Stable draws are unchanged; retained draws and factors are stored in stacked.results$stability and summarized in global_info. The default, stability = "trim", is unchanged.
 - Tests: generalized impulse responses and variance decompositions are checked against their closed forms on random stable systems (Pesaran-Shin case, identity decomposition without interdependence, averaging over draws).
 
 QBGVAR 0.1.0
