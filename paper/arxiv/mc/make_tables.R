@@ -18,7 +18,7 @@ wid <- merge(wid, ref); wid$rel <- wid$width / wid$w0
 relw <- aggregate(rel ~ method + tau + cell, wid, median)
 lab <- function(c) { p <- strsplit(c, "\\|")[[1]]
   sprintf("%s, $T = %s$, $\\rho = %s$", if(p[1] == "baseline") "Baseline" else "Collinear", p[2], p[3]) }
-lines <- c("\\begin{table}[t]\\centering\\small",
+lines <- c("\\begin{table}[t]\\centering\\footnotesize\\setlength{\\tabcolsep}{2.5pt}",
   "\\caption{Coverage (\\%) of nominal 90\\% credible intervals for the slope on $x_t$ in design~\\eqref{eq:dgp1}, 1{,}000 replications. The last column is the median width of the interval relative to GB-HAC-log, averaged over quantile levels.}\\label{tab:mc1}",
   paste0("\\begin{tabular}{ll", strrep("r", length(taus)), "r}"), "\\toprule",
   paste0("Design & Posterior & ", paste0("$\\tau = ", taus, "$", collapse = " & "), " & Width \\\\"), "\\midrule")
@@ -62,7 +62,7 @@ mlab <- c(mean = "Mean BGVAR GIRF", q0.10 = "Fixed-quantile GIRF, $\\tau = 0.10$
 vn <- c(paste0("AA.y", 1:3), paste0("BB.y", 1:3)); vlab <- c("$A_1$", "$A_2$", "$A_3$", "$B_1$", "$B_2$", "$B_3$")
 T2 <- lapply(c("threshold", "linear"), rmse_tab); names(T2) <- c("threshold", "linear")
 if(!is.null(T2$threshold)){
-  lines <- c("\\begin{table}[t]\\centering\\small",
+  lines <- c("\\begin{table}[t]\\centering\\footnotesize\\setlength{\\tabcolsep}{3.5pt}",
     sprintf("\\caption{Root mean squared error of estimated responses to a unit structural shock to $A_3$ against the true state-dependent generalized impulse response, averaged over horizons 1 to 12 and over %d replications (threshold) and %d replications (linear). Fixed-quantile and mean GIRFs are normalized to a unit impact on $A_3$.}\\label{tab:mc2}", T2$threshold$n, if(is.null(T2$linear)) 0L else T2$linear$n),
     paste0("\\begin{tabular}{l", strrep("r", 6), "}"), "\\toprule",
     paste0("Estimator & ", paste(vlab, collapse = " & "), " \\\\"), "\\midrule")
@@ -111,7 +111,7 @@ if(file.exists(fg)){
   med <- aggregate(value ~ method + alpha + response + horizon, x, median)
   write.csv(med, file.path(res, "mc2_dr_median.csv"), row.names = FALSE)
   vg <- c("AA.y1", "AA.y2", "AA.y3", "BB.y1", "BB.y2", "BB.y3"); vgl <- c("$f$", "$g$", "$\\pi$", "$B_1$", "$B_2$", "$B_3$")
-  lines <- c("\\begin{table}[t]\\centering\\small",
+  lines <- c("\\begin{table}[t]\\centering\\footnotesize\\setlength{\\tabcolsep}{3.5pt}",
     sprintf("\\caption{Downside risk design~\\eqref{eq:gar}: root mean squared error of the estimated effect of a unit impulse to $f$ on the 5\\%%, 50\\%% and 95\\%% quantiles of each variable, against the true distributional response, averaged over horizons 0 to 8 and %d replications. The mean BGVAR implies the same shift (its GIRF) at every quantile.}\\label{tab:mc2dr}", length(unique(x$seed))),
     "\\begin{tabular}{llrrrrrr}", "\\toprule",
     paste0("Quantile & Estimator & ", paste(vgl, collapse = " & "), " \\\\"), "\\midrule")
@@ -151,7 +151,7 @@ if(!is.null(pr)){
   a <- aggregate(cbind(e_q, e_b) ~ design + h + p, pr, mean)
   a$ratio <- a$e_q / a$e_b
   write.csv(a, file.path(res, "mc3_pred.csv"), row.names = FALSE)
-  lines <- c("\\begin{table}[t]\\centering\\small",
+  lines <- c("\\begin{table}[t]\\centering\\footnotesize\\setlength{\\tabcolsep}{3.5pt}",
     "\\caption{Mean absolute error of predictive quantiles against the true conditional quantiles, averaged over the six variables (and, in the second block, for growth alone) and the replications: distributional simulation of the quantile GVAR (QGVAR) and Gaussian predictive distribution of the mean BGVAR. Ratio below one favours the quantile GVAR.}\\label{tab:mc3}",
     "\\begin{tabular}{llrrrrrrrrr}", "\\toprule",
     " & & \\multicolumn{3}{c}{$h = 1$} & \\multicolumn{3}{c}{$h = 4$} & \\multicolumn{3}{c}{$h = 8$} \\\\",
@@ -163,4 +163,63 @@ if(!is.null(pr)){
   }
   lines <- c(lines, "\\bottomrule", "\\end{tabular}", "\\end{table}")
   writeLines(lines, file.path(tab, "mc3_pred.tex"))
+}
+
+## ---- MC4: predictive quantiles under non-Gaussian and heteroskedastic designs ------------------------
+dl <- c(gauss = "Gaussian (control)", t3 = "Student-$t_3$ shocks", skew = "Skewed growth shocks",
+        ls = "Location-scale in $f$", sv = "Stochastic volatility")
+p4 <- do.call(rbind, lapply(names(dl), function(dsn){
+  f <- file.path(res, sprintf("mc_robust_%s.rds", dsn)); if(!file.exists(f)) return(NULL)
+  p <- readRDS(f)$pred; p$design <- dsn; p }))
+if(!is.null(p4)){
+  p4$e_q <- abs(p4$qsimulate - p4$truth); p4$e_b <- abs(p4$bgvar - p4$truth); p4$e_s <- abs(p4$bgvar_sv - p4$truth)
+  for(scope in c("all", "growth")){
+    pp <- if(scope == "all") p4 else p4[p4$response == "AA.y2", ]
+    a <- aggregate(cbind(e_q, e_b, e_s) ~ design + h + p, pp, mean)
+    av <- aggregate(cbind(e_q, e_b, e_s) ~ design + h, pp, mean); av$p <- "avg"
+    a <- rbind(a, av[, names(a)])
+    a$r_b <- a$e_q / a$e_b; a$r_s <- a$e_q / a$e_s
+    write.csv(a, file.path(res, sprintf("mc4_pred_%s.csv", scope)), row.names = FALSE)
+    nrep <- length(unique(p4$seed[p4$design == "gauss"]))
+    lines <- c("\\begin{table}[t]\\centering\\footnotesize\\setlength{\\tabcolsep}{3.5pt}",
+      sprintf("\\caption{Predictive quantiles under the designs of Section~\\ref{sec:mc-robust}%s: ratio of the mean absolute error of the quantile GVAR (QGVAR) to that of the Gaussian mean BGVAR with constant volatility (BGVAR) and with stochastic volatility (BGVAR-SV), against the true conditional quantiles, %d replications per design. Rows ``avg'' average the errors over the seven levels $0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95$. Ratios below one favour the quantile GVAR.}\\label{tab:mc4%s}",
+        if(scope == "all") ", averaged over the six variables" else ", growth $g$ only", nrep, if(scope == "all") "" else "g"),
+      "\\begin{tabular}{llrrrrrr}", "\\toprule",
+      " & & \\multicolumn{2}{c}{$h = 1$} & \\multicolumn{2}{c}{$h = 4$} & \\multicolumn{2}{c}{$h = 8$} \\\\",
+      "\\cmidrule(lr){3-4}\\cmidrule(lr){5-6}\\cmidrule(lr){7-8}",
+      "Design & Quantile & BGVAR & BGVAR-SV & BGVAR & BGVAR-SV & BGVAR & BGVAR-SV \\\\", "\\midrule")
+    for(dsn in intersect(names(dl), unique(a$design))){
+      for(p in c("0.05", "0.5", "0.95", "avg")){
+        row <- unlist(lapply(c(1, 4, 8), function(h){ r <- a[a$design == dsn & a$h == h & as.character(a$p) == p, ]; c(f3(r$r_b), f3(r$r_s)) }))
+        lines <- c(lines, paste0(if(p == "0.05") dl[[dsn]] else "", " & ", p, " & ", paste(row, collapse = " & "), " \\\\"))
+      }
+      if(dsn != tail(intersect(names(dl), unique(a$design)), 1)) lines <- c(lines, "\\addlinespace")
+    }
+    lines <- c(lines, "\\bottomrule", "\\end{tabular}", "\\end{table}")
+    writeLines(lines, file.path(tab, sprintf("mc4_pred%s.tex", if(scope == "all") "" else "_g")))
+  }
+}
+
+## ---- MC2 revisited: threshold design with T = 500 and with regime-dependent volatility -----------------
+T5 <- lapply(c("threshold", "threshold_T500", "threshold_vol"), rmse_tab); names(T5) <- c("threshold", "threshold_T500", "threshold_vol")
+T5 <- T5[!vapply(T5, is.null, TRUE)]
+if(length(T5) > 1){
+  tl <- c(threshold = "Threshold, $T = 200$", threshold_T500 = "Threshold, $T = 500$", threshold_vol = "Threshold with volatile regime 2, $T = 200$")
+  lines <- c("\\begin{table}[t]\\centering\\footnotesize\\setlength{\\tabcolsep}{3.5pt}",
+    "\\caption{Threshold designs: root mean squared error of the estimated responses to a unit structural shock to $A_3$ against the true state-dependent GIRF, averaged over horizons 1 to 12 and over the replications (200 for $T = 200$, 100 for $T = 500$). The first block repeats Table~\\ref{tab:mc2}.}\\label{tab:mc2b}",
+    paste0("\\begin{tabular}{l", strrep("r", 6), "}"), "\\toprule",
+    paste0("Estimator & ", paste(vlab, collapse = " & "), " \\\\"), "\\midrule")
+  for(dsn in names(T5)){
+    lines <- c(lines, sprintf("\\multicolumn{7}{l}{\\emph{%s}} \\\\", tl[[dsn]]))
+    rm <- T5[[dsn]]$rmse
+    for(m in names(mlab)) lines <- c(lines, paste0(mlab[m], " & ", paste(f3(sapply(vn, function(v) rm$se[rm$method == m & rm$response == v])), collapse = " & "), " \\\\"))
+    if(dsn != tail(names(T5), 1)) lines <- c(lines, "\\addlinespace")
+  }
+  lines <- c(lines, "\\bottomrule", "\\end{tabular}", "\\end{table}")
+  writeLines(lines, file.path(tab, "mc2b_irf.tex"))
+  # predictive quantiles in the threshold variants
+  pv <- do.call(rbind, lapply(names(T5), function(dsn){ p <- readRDS(file.path(res, sprintf("mc_%s.rds", dsn)))$pred; p$design <- dsn; p }))
+  pv$e_q <- abs(pv$qsimulate - pv$truth); pv$e_b <- abs(pv$bgvar - pv$truth)
+  a <- aggregate(cbind(e_q, e_b) ~ design + h + p, pv, mean); a$ratio <- a$e_q / a$e_b
+  write.csv(a, file.path(res, "mc2b_pred.csv"), row.names = FALSE)
 }
