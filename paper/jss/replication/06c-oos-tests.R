@@ -1,6 +1,8 @@
 ## Validation (4): formal tests behind the out-of-sample claims.
 library("QBGVAR")
-o <- readRDS("../results/oos_qbgvar.rds")$oos; bgq <- readRDS("../results/oos_bgvar.rds")
+## QB_OOS=direct evaluates the direct projections of 03b-oos-direct.R instead of the iterated system
+which_oos <- Sys.getenv("QB_OOS", "qbgvar")
+o <- readRDS(if (which_oos == "direct") "../results/oos_direct.rds" else "../results/oos_qbgvar.rds")$oos; bgq <- readRDS("../results/oos_bgvar.rds")
 tick <- function(y, q, t) (y - q) * (t - (y < q))
 nw <- function(Z, L) {                      # Newey-West long-run covariance of the columns of Z (demeaned)
   Z <- sweep(as.matrix(Z), 2, colMeans(Z)); n <- nrow(Z); V <- crossprod(Z) / n
@@ -48,14 +50,15 @@ cr <- do.call(rbind, lapply(o$variables, function(v) { j <- which(o$horizons == 
   y <- o$realized[v, j, ]; q <- o$quantiles[v, j, , k]
   data.frame(variable = v, t(dm(tick(y, cal(y, q, 0.1, 4, "split"), 0.1) - tick(y, q, 0.1), 4))) }))
 ## backtests: rejections at 5% per model and calibration
-ev <- readRDS("../results/oos_eval.rds")$ev
+ev <- if (which_oos == "direct") cbind(model = "Direct", evaluate_oos(o, tau = o$tau, calibration = c("none", "split"))) else
+  readRDS("../results/oos_eval.rds")$ev
 bt <- do.call(rbind, lapply(split(ev, list(ev$model, ev$calibration, ev$horizon)), function(z)
   data.frame(model = z$model[1], calibration = z$calibration[1], horizon = z$horizon[1], cases = nrow(z),
              kupiec = sum(z$kupiec_p < .05, na.rm = TRUE), christoffersen_cc = sum(z$cc_p < .05, na.rm = TRUE),
              dq = sum(z$dq_p < .05, na.rm = TRUE), gaglianone = sum(z$gaglianone_p < .05, na.rm = TRUE))))
 out <- list(cases = cases, pooled = pooled, lower_tail = dm(rowMeans(low, na.rm = TRUE), 4),
             calib_vs_raw = cr, backtests = bt)
-saveRDS(out, "../results/validation_oos.rds")
+saveRDS(out, if (which_oos == "direct") "../results/validation_oos_direct.rds" else "../results/validation_oos.rds")
 print(pooled, digits = 3); print(out$lower_tail); print(cr, digits = 3); print(bt)
 cat("cases with p < 0.10 (raw p) by calibration and sign:\n")
 print(with(cases, table(calibration, sig = ifelse(p < .1, ifelse(dm < 0, "QBGVAR better", "BGVAR better"), "n.s."))))
