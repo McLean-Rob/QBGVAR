@@ -1,5 +1,6 @@
 QBGVAR (development version)
 - DESCRIPTION: ORCID of the maintainer.
+- New qbgvar_direct(): direct Bayesian quantile projections of y_{t+h} on the domestic and star variables at t, on expanding windows, with the sampler, prior and inference scheme of the model. It needs no simulation and no stable global system, and returns a qbgvar.oos object for evaluate_oos() and qs_compare().
 
 QBGVAR 0.1.0
 - predict() for bgvar objects now starts the forecast recursion from the last observation: step 1 is the forecast of y_{T+1}. BGVAR 2.7.0 (and earlier versions of QBGVAR) started from the lags of the last observation, so their step h was the forecast of y_{T+h-1} and step 1 the in-sample fit of y_T; lps() and rmse() therefore compared each hold-out observation with the forecast of the previous period. Forecasts of the mean model now differ from those of BGVAR 2.7.0.
