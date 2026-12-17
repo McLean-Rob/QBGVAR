@@ -1,0 +1,35 @@
+\begin{table}[t]\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\caption{Predictive quantiles under the designs of Section~\ref{sec:mc-robust}, averaged over the six variables: ratio of the mean absolute error of the quantile GVAR (QGVAR) to that of the Gaussian mean BGVAR with constant volatility (BGVAR) and with stochastic volatility (BGVAR-SV), against the true conditional quantiles, 200 replications per design. Rows ``avg'' average the errors over the seven levels $0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95$. Ratios below one favour the quantile GVAR.}\label{tab:mc4}
+\begin{tabular}{llrrrrrr}
+\toprule
+ & & \multicolumn{2}{c}{$h = 1$} & \multicolumn{2}{c}{$h = 4$} & \multicolumn{2}{c}{$h = 8$} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Design & Quantile & BGVAR & BGVAR-SV & BGVAR & BGVAR-SV & BGVAR & BGVAR-SV \\
+\midrule
+Gaussian (control) & 0.05 & 1.59 & 1.60 & 1.26 & 1.25 & 1.22 & 1.21 \\
+ & 0.5 & 1.12 & 1.12 & 1.05 & 1.06 & 1.05 & 1.04 \\
+ & 0.95 & 1.59 & 1.58 & 1.23 & 1.22 & 1.21 & 1.19 \\
+ & avg & 1.35 & 1.36 & 1.14 & 1.13 & 1.12 & 1.11 \\
+\addlinespace
+Student-$t_3$ shocks & 0.05 & 0.95 & 1.51 & 0.81 & 0.82 & 0.80 & 0.79 \\
+ & 0.5 & 0.79 & 0.93 & 0.86 & 1.08 & 0.87 & 1.15 \\
+ & 0.95 & 0.96 & 1.59 & 0.81 & 0.87 & 0.79 & 0.83 \\
+ & avg & 0.70 & 1.38 & 0.70 & 0.97 & 0.70 & 0.95 \\
+\addlinespace
+Skewed growth shocks & 0.05 & 1.51 & 0.99 & 1.18 & 0.76 & 1.16 & 0.76 \\
+ & 0.5 & 0.81 & 1.02 & 0.87 & 0.93 & 0.86 & 0.87 \\
+ & 0.95 & 0.80 & 0.88 & 0.81 & 0.79 & 0.80 & 0.75 \\
+ & avg & 1.07 & 1.01 & 0.97 & 0.82 & 0.95 & 0.78 \\
+\addlinespace
+Location-scale in $f$ & 0.05 & 1.14 & 1.17 & 1.17 & 1.13 & 1.18 & 1.12 \\
+ & 0.5 & 1.10 & 1.12 & 1.02 & 1.02 & 0.99 & 1.00 \\
+ & 0.95 & 1.13 & 1.15 & 1.04 & 1.11 & 1.05 & 1.16 \\
+ & avg & 1.08 & 1.10 & 1.05 & 1.07 & 1.05 & 1.08 \\
+\addlinespace
+Stochastic volatility & 0.05 & 1.05 & 1.15 & 1.06 & 1.16 & 1.09 & 1.16 \\
+ & 0.5 & 0.93 & 1.14 & 0.92 & 1.18 & 0.89 & 1.20 \\
+ & 0.95 & 1.04 & 1.17 & 1.04 & 1.16 & 1.06 & 1.15 \\
+ & avg & 1.00 & 1.13 & 1.00 & 1.14 & 1.02 & 1.15 \\
+\bottomrule
+\end{tabular}
+\end{table}

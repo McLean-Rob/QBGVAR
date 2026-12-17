@@ -8,3 +8,5 @@
 *.synctex.gz
 *.toc
 mc/results/*.rds
+app/results/*.rds
+audit/results/*.rds
