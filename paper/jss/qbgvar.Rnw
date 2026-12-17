@@ -14,7 +14,7 @@
 \DeclareMathOperator{\diag}{diag}
 
 %% -- Article metainformation ---------------------------------------------------
-\author{Robert McLean\\Universidad Americana (UAM)}
+\author{Robert McLean\\Independent Researcher}
 \Plainauthor{Robert McLean}
 
 \title{\pkg{QBGVAR}: Quantile Bayesian Global Vector Autoregressions in \proglang{R}}
@@ -46,10 +46,10 @@
 
 \Address{
   Robert McLean\\
-  Universidad Americana (UAM)\\
+  Independent Researcher\\
   Managua, Nicaragua\\
   ORCiD: \url{https://orcid.org/0000-0003-1575-2080}\\
-  E-mail: \email{roberto.mclean@uamv.edu.ni}
+  E-mail: \email{rmclean.econ@gmail.com}
 }
 
 \begin{document}
