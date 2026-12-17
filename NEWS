@@ -1,5 +1,6 @@
 QBGVAR (development version)
 - DESCRIPTION: ORCID of the maintainer.
+- New qbgvar_global(stability = "project"): a posterior projection of every draw onto the stable region of its fixed-quantile system, instead of discarding explosive draws. Explosive median draws are scaled toward zero, and explosive draws at other levels are moved toward the same draw at the median, each by the largest stable factor found by bisection (rho_bar, steps). Stable draws are unchanged; the factors are stored in stacked.results$stability and summarized in global_info. The default, stability = "trim", is unchanged.
 - Tests: generalized impulse responses and variance decompositions are checked against their closed forms on random stable systems (Pesaran-Shin case, identity decomposition without interdependence, averaging over draws).
 
 QBGVAR 0.1.0
