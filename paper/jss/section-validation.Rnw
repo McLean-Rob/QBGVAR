@@ -74,18 +74,18 @@ lower bounds on the uncertainty, and the posterior probabilities below are repor
 \paragraph{Stability under generalized Bayes.} The wider generalized Bayes posterior has a consequence for
 the global systems. With the asymmetric Laplace posterior the fixed-quantile systems at $\tau = 0.10, 0.25,
 0.50$ are stable for most draws (Section~\ref{sec:structural-app}). With the generalized Bayes posterior,
-only \Sexpr{p1(gi$share_stable[1])}\% of the 1,000 draws of the system at $\tau = 0.10$ have a spectral
-radius below one (median \Sexpr{f2(gi$median_radius[1])}), against \Sexpr{p1(gi$share_stable[2])}\% at
-$\tau = 0.25$ and \Sexpr{p1(gi$share_stable[3])}\% at the median. Posterior uncertainty about the
+\Sexpr{p1(gi$kept[1])}\% of the 1,000 draws give a stable median system, but among these only
+\Sexpr{p1(gi$share_stable[1])}\% also give a stable system at $\tau = 0.10$ (median spectral radius
+\Sexpr{f2(gi$median_radius[1])}) and \Sexpr{p1(gi$share_stable[2])}\% at $\tau = 0.25$. Posterior uncertainty about the
 lower-tail coefficients is thus large enough that most coefficient values compatible with the data imply an
 explosive system, and trimming would keep \Sexpr{vt$agg[["stable_draws_q10"]]} draws (with the default
 threshold of 1.05). The development version of \pkg{QBGVAR} therefore offers
-\code{qbgvar\_global(stability = "project")}, a posterior projection onto the stable region: an explosive
-median draw has its slopes scaled toward zero, and an explosive draw at another level is moved toward the
-same draw of the (projected) median system, in both cases by the largest factor that gives a spectral radius
-below one, so that no draw is discarded and stable draws are unchanged. Here
-\Sexpr{p1(gi$projected[1])}\% of the draws at $\tau = 0.10$ are moved, with a median factor of
-\Sexpr{f2(gi$median_lambda[1])}. The generalized Bayes results below use the projected posterior.
+\code{qbgvar\_global(stability = "project")}, a posterior projection onto the stable region: draws whose median system is explosive are
+discarded, as \pkg{BGVAR} does, and an explosive draw at another level is moved toward the same draw of the
+median system by the largest factor that gives a spectral radius below one. The intercept absorbs each
+change of the slopes at the sample mean of the regressors, so that the fitted quantile at the mean is
+unchanged and only the dynamics move; stable draws are unchanged. Here \Sexpr{p1(gi$projected[1])}\% of the
+retained draws at $\tau = 0.10$ are moved, with a median factor of \Sexpr{f2(gi$median_lambda[1])}. The generalized Bayes results below use the projected posterior.
 
 \paragraph{Structural claims.} The mean model and the fixed-quantile systems are estimated separately, so
 we compare them with independently paired posterior draws (1,000 for the responses, 200 for the variance
