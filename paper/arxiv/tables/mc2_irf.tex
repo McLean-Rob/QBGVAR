@@ -1,0 +1,22 @@
+\begin{table}[t]\centering\small
+\caption{Root mean squared error of estimated responses to a unit structural shock to $A_3$ against the true state-dependent generalized impulse response, averaged over horizons 1 to 12 and over 200 replications (threshold) and 200 replications (linear). Fixed-quantile and mean GIRFs are normalized to a unit impact on $A_3$.}\label{tab:mc2}
+\begin{tabular}{lrrrrrr}
+\toprule
+Estimator & $A_1$ & $A_2$ & $A_3$ & $B_1$ & $B_2$ & $B_3$ \\
+\midrule
+\multicolumn{7}{l}{\emph{Threshold VAR in country A}} \\
+Mean BGVAR GIRF & 0.21 & 0.11 & 0.08 & 0.09 & 0.04 & 0.04 \\
+Fixed-quantile GIRF, $\tau = 0.10$ & 0.40 & 0.22 & 0.20 & 0.15 & 0.08 & 0.08 \\
+Fixed-quantile GIRF, $\tau = 0.50$ & 0.26 & 0.13 & 0.10 & 0.10 & 0.05 & 0.04 \\
+Fixed-quantile GIRF, $\tau = 0.90$ & 0.40 & 0.21 & 0.18 & 0.15 & 0.07 & 0.07 \\
+Distributional response (Algorithm~\ref{alg:sim}) & 0.28 & 0.14 & 0.11 & 0.11 & 0.05 & 0.04 \\
+\addlinespace
+\multicolumn{7}{l}{\emph{Linear VAR in country A (regime 1 only)}} \\
+Mean BGVAR GIRF & 0.01 & 0.01 & 0.03 & 0.02 & 0.01 & 0.02 \\
+Fixed-quantile GIRF, $\tau = 0.10$ & 0.01 & 0.02 & 0.04 & 0.03 & 0.02 & 0.03 \\
+Fixed-quantile GIRF, $\tau = 0.50$ & 0.01 & 0.01 & 0.03 & 0.02 & 0.02 & 0.02 \\
+Fixed-quantile GIRF, $\tau = 0.90$ & 0.01 & 0.02 & 0.04 & 0.03 & 0.02 & 0.03 \\
+Distributional response (Algorithm~\ref{alg:sim}) & 0.01 & 0.01 & 0.03 & 0.02 & 0.01 & 0.02 \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,38 @@
+\begin{table}[t]\centering\small
+\caption{Coverage (\%) of nominal 90\% credible intervals for the slope on $x_t$ in design~\eqref{eq:dgp1}, 1{,}000 replications. The last column is the median width of the interval relative to GB-HAC-log, averaged over quantile levels.}\label{tab:mc1}
+\begin{tabular}{llrrrrrrrr}
+\toprule
+Design & Posterior & $\tau = 0.05$ & $\tau = 0.1$ & $\tau = 0.25$ & $\tau = 0.5$ & $\tau = 0.75$ & $\tau = 0.9$ & $\tau = 0.95$ & Width \\
+\midrule
+Baseline, $T = 100$, $\rho = 0.0$ & ALD & 47 & 62 & 77 & 84 & 77 & 63 & 51 & 0.65 \\
+ & GB-iid-ratio & 73 & 87 & 93 & 95 & 93 & 86 & 77 & 1.03 \\
+ & GB-HAC-ratio & 73 & 86 & 91 & 95 & 90 & 86 & 74 & 0.98 \\
+ & GB-HAC-log & 74 & 86 & 91 & 95 & 91 & 86 & 76 & 1.00 \\
+\addlinespace
+Baseline, $T = 250$, $\rho = 0.0$ & ALD & 49 & 60 & 77 & 81 & 72 & 60 & 48 & 0.61 \\
+ & GB-iid-ratio & 82 & 86 & 91 & 92 & 90 & 84 & 82 & 1.00 \\
+ & GB-HAC-ratio & 80 & 85 & 90 & 91 & 88 & 84 & 81 & 0.98 \\
+ & GB-HAC-log & 82 & 85 & 91 & 92 & 89 & 85 & 82 & 1.00 \\
+\addlinespace
+Baseline, $T = 100$, $\rho = 0.6$ & ALD & 45 & 54 & 64 & 66 & 62 & 51 & 46 & 0.58 \\
+ & GB-iid-ratio & 71 & 79 & 85 & 86 & 83 & 79 & 68 & 0.91 \\
+ & GB-HAC-ratio & 70 & 80 & 89 & 91 & 87 & 80 & 71 & 0.98 \\
+ & GB-HAC-log & 72 & 81 & 88 & 91 & 88 & 82 & 73 & 1.00 \\
+\addlinespace
+Baseline, $T = 250$, $\rho = 0.6$ & ALD & 42 & 50 & 62 & 64 & 61 & 51 & 40 & 0.52 \\
+ & GB-iid-ratio & 74 & 76 & 81 & 83 & 81 & 78 & 72 & 0.86 \\
+ & GB-HAC-ratio & 78 & 81 & 88 & 90 & 86 & 83 & 76 & 0.98 \\
+ & GB-HAC-log & 79 & 82 & 88 & 91 & 88 & 84 & 77 & 1.00 \\
+\addlinespace
+Collinear, $T = 100$, $\rho = 0.6$ & ALD & 70 & 78 & 87 & 90 & 87 & 77 & 68 & 0.99 \\
+ & GB-iid-ratio & 40 & 60 & 81 & 89 & 82 & 61 & 39 & 0.79 \\
+ & GB-HAC-ratio & 36 & 58 & 79 & 87 & 80 & 59 & 37 & 0.76 \\
+ & GB-HAC-log & 58 & 78 & 91 & 97 & 91 & 77 & 57 & 1.00 \\
+\addlinespace
+Collinear, $T = 250$, $\rho = 0.6$ & ALD & 62 & 72 & 84 & 87 & 82 & 74 & 61 & 0.78 \\
+ & GB-iid-ratio & 65 & 80 & 90 & 93 & 88 & 82 & 64 & 0.89 \\
+ & GB-HAC-ratio & 63 & 80 & 89 & 93 & 88 & 81 & 64 & 0.88 \\
+ & GB-HAC-log & 78 & 86 & 92 & 95 & 92 & 87 & 77 & 1.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
