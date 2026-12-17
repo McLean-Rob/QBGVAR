@@ -3,7 +3,7 @@
 %% -- LaTeX packages and custom commands ---------------------------------------
 \usepackage{thumbpdf,lmodern}
 \usepackage{amsmath,amssymb,bm}
-\usepackage{booktabs,multirow}
+\usepackage{booktabs,multirow,array}
 \usepackage{framed}
 
 \newcommand{\1}{\mathbf{1}}
@@ -489,7 +489,7 @@ with \pkg{QBGVAR}~0.1.0, \pkg{BGVAR}~2.7.0 (for the timing comparisons), \pkg{Rc
 four cores of an Intel Xeon processor at 2.10\,GHz and 16\,GB of memory. \pkg{QBGVAR} is available from
 \url{https://github.com/McLean-Rob/QBGVAR} and has been submitted to the Comprehensive \proglang{R}
 Archive Network (CRAN). The replication scripts in the supplementary
-material (\code{00-data.R} to \code{05-figures.R}) save every result used in the text, so that this
+material (\code{00-data.R} to \code{05-figures.R}, and \code{06a} to \code{07} for the validation in Appendix~\ref{app:validation}) save every result used in the text, so that this
 document can be compiled without re-estimating the models. Run in sequence, they take roughly four
 hours on this machine, most of it in the out-of-sample evaluation and the single-thread timing
 benchmarks. The out-of-sample benchmark requires \pkg{QBGVAR}~0.1.0 or later, whose \fct{predict} method
@@ -502,5 +502,11 @@ with contributions by Darjus Hosszejni, whose code for the mean model, the globa
 structural tools it reuses.
 
 \bibliography{qbgvar}
+
+\newpage
+\begin{appendix}
+<<child = 'section-validation.Rnw'>>=
+@
+\end{appendix}
 
 \end{document}

@@ -209,10 +209,12 @@ persistent in the lower tail: over the first year the cumulated fall of German g
 \Sexpr{sprintf("%.1f", -cum("DE.y", "q0.10"))} points at $\tau = 0.10$,
 \Sexpr{sprintf("%.1f", -cum("DE.y", "q0.25"))} at $\tau = 0.25$,
 \Sexpr{sprintf("%.1f", -cum("DE.y", "q0.50"))} at the median and
-\Sexpr{sprintf("%.1f", -cum("DE.y", "mean"))} in the mean model. Third, the ordering across quantile
-levels is monotone for most economies: the cumulated first-year response is largest at $\tau = 0.10$
+\Sexpr{sprintf("%.1f", -cum("DE.y", "mean"))} in the mean model. Third, the posterior medians are ordered across quantile
+levels for most economies: the cumulated first-year response is largest at $\tau = 0.10$
 and smallest at the median for 24 of the 28 countries, and the response at $\tau = 0.10$ exceeds that of
-the mean model for 27 of them.
+the mean model for 27 of them. Posterior probabilities qualify this (Appendix~\ref{app:validation}): the
+larger fall at $\tau = 0.10$ than in the mean model has probability of at least 0.90 for about two thirds
+of the countries, while the intermediate levels $\tau = 0.25$ and $0.50$ are not sharply separated.
 The mean model and the median system give similar responses, which is a useful check, since the two
 are estimated with different likelihoods and priors.
 
@@ -221,7 +223,9 @@ are estimated with different likelihoods and priors.
 \includegraphics[width=\textwidth]{figures/irf-grid.pdf}
 \caption{\label{fig:irf} Generalized impulse responses of output growth (annualized, percentage points)
 to a 10\% fall in US real equity prices: mean model and fixed-quantile systems at
-$\tau = 0.10, 0.25, 0.50$. Posterior medians with 68\% and 90\% credible bands.}
+$\tau = 0.10, 0.25, 0.50$. Posterior medians with 68\% and 90\% credible bands of the asymmetric Laplace
+posterior, which a Monte Carlo study (Appendix~\ref{app:validation}) shows to be too narrow; the
+generalized Bayes bands are close to nominal from the fourth quarter on.}
 \end{figure}
 
 \paragraph{Connectedness.} The generalized variance decompositions of the mean model and the stable
@@ -261,9 +265,14 @@ Table~\ref{tab:conn} reports the results. Total connectedness between countries 
 \Sexpr{sprintf("%.0f", sc$total[sc$model == "q0.50"][1])}\% in the median system, but
 \Sexpr{sprintf("%.0f", sc$total[sc$model == "q0.25"][1])}\% at $\tau = 0.25$ and
 \Sexpr{sprintf("%.0f", sc$total[sc$model == "q0.10"][1])}\% at $\tau = 0.10$. The international network
-is thus more than twice as dense in the lower tail as on average, the multicountry counterpart of the
-finding of \citet{ando2022} for financial markets. The United States is the largest net transmitter in
-every model, and its net transmission more than doubles between the mean model and the 10\% system. This
+is thus about twice as dense in the lower tail as on average (posterior probability of a higher total
+connectedness at $\tau = 0.10$ than in the mean model of essentially one, and of more than twice as high
+of \Sexpr{sprintf("%.2f", res("validation_structural.rds")$conn$q10_vs_mean[["p_twice"]])}), the
+multicountry counterpart of the finding of \citet{ando2022} for financial markets. The United States is the
+largest net transmitter in every model (posterior probability of at least
+\Sexpr{sprintf("%.2f", min(res("validation_structural.rds")$conn$us_top))}), and its net transmission at
+$\tau = 0.10$ is more than twice that of the mean model with probability
+\Sexpr{sprintf("%.2f", res("validation_structural.rds")$conn$usnet_q10_twice_mean)}. This
 is what the dominant-unit specification would lead one to expect, but the quantile systems show that the
 dominance is strongest in bad times.
 
@@ -416,7 +425,9 @@ quantile moves with the median (correlation \Sexpr{crq(qU, "0.05")}) while the 9
 when the median is low (correlation of \Sexpr{sprintf("%.2f", cor(sU$shape, sU$median))} between the two),
 so that downside risk rises precisely when the central forecast deteriorates. The same pattern holds for
 Germany, where the standard deviations are \Sexpr{sdq(qD, "0.05")}, \Sexpr{sdq(qD, "0.5")} and
-\Sexpr{sdq(qD, "0.95")}. Because the full-sample posterior is used at every origin, these are in-sample
+\Sexpr{sdq(qD, "0.95")}. Block-bootstrap intervals in Appendix~\ref{app:validation} confirm both patterns. The
+asymmetry is not universal, however: for Japan it is the 95\% quantile that moves with the median.
+Because the full-sample posterior is used at every origin, these are in-sample
 statements about the shape of the predictive distribution; Section~\ref{sec:oos-app} evaluates genuine
 out-of-sample forecasts.
 
@@ -502,6 +513,8 @@ calibration the hit rates lie within
 \Sexpr{sprintf("%.1f", 100 * max(abs(hr$hit_rate[hr$model == "QBGVAR" & hr$calibration == "split"] - hr$tau[hr$model == "QBGVAR" & hr$calibration == "split"])))}
 percentage points of their nominal levels, and the Kupiec test rejects in
 \Sexpr{nrej("QBGVAR", "split")} cases (\Sexpr{nrej("QBGVAR", "aci")} for adaptive conformal inference).
+Calibration corrects the level of the forecasts but not their dynamics: the dynamic quantile test of
+\citet{engle2004} still rejects in several cases, for QBGVAR as for BGVAR (Appendix~\ref{app:validation}).
 Calibration improves the quantile scores at the median and upper quantiles. It worsens them at the
 10\% quantile four quarters ahead (\Sexpr{sprintf("%.3f", hget("QBGVAR", "none", 4, 0.1, "quantile_score"))}
 raw against \Sexpr{sprintf("%.3f", hget("QBGVAR", "split", 4, 0.1, "quantile_score"))} calibrated):
@@ -542,8 +555,14 @@ in \Sexpr{ncase("split", 0.1, function(d) d$dm < 0)} of the 8 pairs (average rat
 \Sexpr{sprintf("%.3f", cget("split", 0.1, "ratio"))}) and at $\tau = 0.25$ in
 \Sexpr{ncase("split", 0.25, function(d) d$dm < 0)} (ratio \Sexpr{sprintf("%.3f", cget("split", 0.25, "ratio"))}).
 At the median the two models are indistinguishable (\Sexpr{sprintf("%.3f", cget("split", 0.5, "ratio"))}).
-Individual differences are rarely significant with 79 origins, so the evidence is modest. Its direction
-is nevertheless the one the model is designed for: allowing the propagation of shocks to differ across
-quantiles helps most where growth-at-risk is measured, while the Gaussian mean model with stochastic
-volatility describes the upper tail at least as well.
+None of these lower-tail differences is statistically significant: averaging the loss differentials
+over the four variables, the Diebold--Mariano $p$-values at $\tau = 0.10$ are
+\Sexpr{sprintf("%.2f", res("validation_oos.rds")$pooled$p[with(res("validation_oos.rds")$pooled, horizon == 1 & abs(tau - 0.1) < 1e-8 & calibration == "split")])}
+and \Sexpr{sprintf("%.2f", res("validation_oos.rds")$pooled$p[with(res("validation_oos.rds")$pooled, horizon == 4 & abs(tau - 0.1) < 1e-8 & calibration == "split")])}
+one and four quarters ahead, and the conditional test of \citet{giacomini2006} gives the same conclusion
+(Appendix~\ref{app:validation}). With 79 origins in a single evaluation period, the out-of-sample
+evidence therefore does not separate the two models in the lower tail; it shows that the quantile model
+is not worse there, while the Gaussian mean model with stochastic volatility is better in the upper tail
+before calibration. Establishing a lower-tail advantage would require a longer evaluation sample or
+pooling across more variables.
 

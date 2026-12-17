@@ -18,6 +18,17 @@ between grid levels and does not rearrange crossing quantiles, so the grid shoul
 crossing should be checked, as in Section~\ref{sec:diagnostics}. Fourth, the asymmetric Laplace posterior
 is a working posterior: its point estimates are reliable, but its credible intervals are too narrow when
 the data are not asymmetric Laplace, which is why the calibrated generalized Bayes posterior is offered.
+In our Monte Carlo study the 90\% bands of the impulse responses cover about two thirds of the true
+responses under the asymmetric Laplace posterior and close to 90\% under generalized Bayes from the
+fourth quarter on, so the latter should be used when the width of the bands matters. Fifth, in our
+application the out-of-sample lower-tail gains over the mean model are small and not statistically
+significant, and conformal calibration restores unconditional but not conditional coverage; the main
+contribution of the quantile systems is the description of tail propagation and connectedness. Sixth,
+those structural differences are sharply determined under the asymmetric Laplace posterior, whose bands
+are too narrow, but much less so under the generalized Bayes posterior, under which most draws of the
+global system at $\tau = 0.10$ are explosive (Appendix~\ref{app:validation}). Structural analysis of the
+far tail in large systems therefore needs more information than one sample provides, for instance tighter
+shrinkage or a prior that respects stability, which we leave for future work.
 Finally, truly exogenous variables (\code{Ex}) are not yet supported in the global stacking of the
 quantile models.
 

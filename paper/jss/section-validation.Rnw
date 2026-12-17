@@ -1,0 +1,196 @@
+% Appendix: statistical validation of the claims made in the paper.
+<<val-setup, include = FALSE>>=
+vc <- res("validation_convergence.rds")
+vs <- res("validation_structural.rds"); vg <- res("validation_structural_gb.rds")
+vo <- res("validation_oos.rds"); vd <- res("validation_densities.rds"); vm <- res("validation_coverage.rds")
+f2 <- function(x) sprintf("%.2f", x); f3 <- function(x) sprintf("%.3f", x); p1 <- function(x) sprintf("%.1f", 100 * x)
+cvA <- vc[vc$sampler == "ALD", ]; cvG <- vc[vc$sampler == "GB", ]
+okc <- function(d) mean(d$rhat_max <= 1.01 & d$ess_bulk_min >= 400)
+cov <- aggregate(cbind(in68, in90) ~ inference + horizon, vm$coverage[vm$coverage$horizon > 0 |
+  vm$coverage$response != "AA.y", ], mean)
+covall <- aggregate(cbind(in68, in90) ~ inference, vm$coverage[!(vm$coverage$horizon == 0 &
+  vm$coverage$response == "AA.y"), ], mean)
+cg <- function(inf, h, col) cov[cov$inference == inf & cov$horizon == h, col]
+ca <- function(inf, col) covall[covall$inference == inf, col]
+nrep <- max(vm$coverage$rep)
+pl <- vo$pooled; pget <- function(h, t, cl, col) pl[pl$horizon == h & abs(pl$tau - t) < 1e-8 & pl$calibration == cl, col]
+bt <- vo$backtests; bget <- function(m, cl, h, col) bt[bt$model == m & bt$calibration == cl & bt$horizon == h, col]
+dn <- vd$density; dget <- function(v, s, col = "estimate") dn[dn$variable == v & dn$stat == s, col]
+ir <- vs$irf; irg <- vg$irf
+n90 <- function(d, col) sum(d[[col]] >= 0.90)
+cs <- vs$conn; csg <- vg$conn
+@
+
+\section{Statistical validation} \label{app:validation}
+
+This appendix checks each substantive claim of the paper with a formal test, and reports the results
+whether or not they support the claim. The scripts \code{06a}--\code{06d} and \code{07} in the replication
+material reproduce every number; Table~\ref{tab:claims} summarizes them.
+
+\paragraph{Convergence.} For each of the 770 country equations (28 countries, five quantile levels and
+5.5 equations on average) and both inference schemes we compute the rank-normalized split $\widehat{R}$, the
+bulk and tail effective sample sizes and the Monte Carlo standard error of the posterior mean of every
+coefficient \citep{vehtari2021}, and the \citet{geweke1992} statistic per chain. With the asymmetric Laplace
+posterior, \Sexpr{p1(okc(cvA))}\% of the equations satisfy $\widehat{R} \le 1.01$ and bulk ESS $\ge 400$
+for every parameter, the stopping rule of \code{draws = "auto"}; the tail ESS exceeds 400 in
+\Sexpr{p1(mean(cvA$ess_tail_min >= 400))}\% of the equations (minimum \Sexpr{round(min(cvA$ess_tail_min))}),
+and the Monte Carlo error never exceeds \Sexpr{f2(max(cvA$mcse_rel_max))} posterior standard deviations.
+With the generalized Bayes posterior the corresponding shares are \Sexpr{p1(okc(cvG))}\% and
+\Sexpr{p1(mean(cvG$ess_tail_min >= 400))}\%. The Geweke statistic exceeds 1.96 in absolute value for
+\Sexpr{p1(mean(cvA$geweke_share))}\% of the parameters of the average equation under the asymmetric Laplace
+posterior and \Sexpr{p1(mean(cvG$geweke_share))}\% under generalized Bayes, against a nominal 5\%. The
+Geweke test compares the first 10\% and last 50\% of each chain and is known to over-reject for
+autocorrelated chains of moderate length; since $\widehat{R}$ and the effective sample sizes, which pool
+both chains, are satisfactory everywhere, we read the excess as mild residual autocorrelation rather than
+non-convergence, but users who need tail quantities of individual coefficients should raise the burn-in.
+
+\paragraph{Correctness of the structural tools.} The package tests check that the generalized impulse
+responses and variance decompositions computed in compiled code equal their closed forms
+$\Phi_h G^{-1} \Sigma e_j / (G^{-1}\Sigma)_{jj}$ and the normalized decomposition of \citet{lanne2016} for
+random stable systems, that they reduce to the \citet{pesaran1998} formulas when $G = I$, that the
+decomposition is the identity for a system without interdependence, and that the stacked fixed-quantile
+system reproduces the country models exactly. On the mean model, the impulse responses and the variance
+decompositions of \pkg{QBGVAR} coincide with those of \pkg{BGVAR} to machine precision (maximum absolute
+difference below $10^{-14}$).
+
+\paragraph{Coverage of the credible bands.} Whether the bands of Figure~\ref{fig:irf} have their nominal
+coverage is a frequentist question that the posterior cannot answer. We simulate \Sexpr{nrep} samples of
+200 observations from each of two three-country global VARs, one with Gaussian and one with Student-$t_5$
+errors, estimate the quantile models at $\tau = 0.10, 0.50, 0.90$ with both inference schemes and
+compute the share of the true fixed-quantile responses (to a shock in the first country's output, eight
+quarters, every response except the shocked variable on impact) that lie inside the bands. With the
+asymmetric Laplace posterior the 68\% and 90\% bands cover \Sexpr{p1(ca("ald", "in68"))}\% and
+\Sexpr{p1(ca("ald", "in90"))}\% of the true responses; with the generalized Bayes posterior,
+\Sexpr{p1(ca("gb", "in68"))}\% and \Sexpr{p1(ca("gb", "in90"))}\%. The generalized Bayes 90\% bands are
+close to nominal from the fourth quarter on (\Sexpr{p1(cg("gb", 4, "in90"))}\% at $h = 4$,
+\Sexpr{p1(cg("gb", 8, "in90"))}\% at $h = 8$) and too narrow one quarter after the shock
+(\Sexpr{p1(cg("gb", 1, "in90"))}\%). The asymmetric Laplace bands are too narrow at every horizon. This
+matches the coefficient-level evidence of \citet{yang2016}, and of the companion Monte Carlo study in the
+repository (\code{paper/arxiv/mc}), in which the 90\% intervals of the asymmetric Laplace posterior cover
+between 47\% and 84\% of the true coefficients and those of the generalized Bayes posterior between 73\% and 95\%.
+The bands of Figure~\ref{fig:irf}, which use the asymmetric Laplace posterior, should therefore be read as
+lower bounds on the uncertainty, and the posterior probabilities below are reported for both schemes.
+
+\paragraph{Stability under generalized Bayes.} The wider generalized Bayes posterior has a consequence for
+the global systems. With the asymmetric Laplace posterior the fixed-quantile systems at $\tau = 0.10, 0.25,
+0.50$ are stable for most draws (Section~\ref{sec:structural-app}). With the generalized Bayes posterior,
+only \Sexpr{p1(vg$global_info$share_stable[1])}\% of the 1,000 draws of the system at $\tau = 0.10$ are
+stable (median spectral radius \Sexpr{f2(vg$global_info$median_radius[1])}), against
+\Sexpr{p1(vg$global_info$share_stable[2])}\% at $\tau = 0.25$ and
+\Sexpr{p1(vg$global_info$share_stable[3])}\% at the median. Posterior uncertainty about the lower-tail
+coefficients is thus large enough that most coefficient values compatible with the data imply an explosive
+system, and the generalized Bayes results at $\tau = 0.10$ below rest on the few stable draws. This is a
+limitation of the fixed-quantile analysis of the lower tail in a system of this size, not of either
+sampler, and the asymmetric Laplace results should be read with it in mind.
+
+\paragraph{Structural claims.} The mean model and the fixed-quantile systems are estimated separately, so
+we compare them with independently paired posterior draws (1,000 for the responses, 200 for the variance
+decompositions). One quarter after the shock, the posterior probability that output growth falls by more
+at $\tau = 0.10$ than in the mean model is at least 0.90 for \Sexpr{n90(ir, "p_h1_q10_lt_mean")} of the 28
+countries under the asymmetric Laplace posterior and \Sexpr{n90(irg, "p_h1_q10_lt_mean")} under generalized
+Bayes; for the first-year cumulated response the counts are \Sexpr{n90(ir, "p_cum_q10_lt_mean")} and
+\Sexpr{n90(irg, "p_cum_q10_lt_mean")}. For the average of the 28 economies, the probability of a larger
+fall at $\tau = 0.10$ one quarter after the shock is \Sexpr{f2(vs$agg[["p_h1_avg_q10_lt_mean"]])} and
+\Sexpr{f2(vg$agg[["p_h1_avg_q10_lt_mean"]])}, and for the cumulated response
+\Sexpr{f2(vs$agg[["p_cum_avg_q10_lt_mean"]])} and \Sexpr{f2(vg$agg[["p_cum_avg_q10_lt_mean"]])}. Under
+the asymmetric Laplace posterior the lower-tail amplification is therefore sharply determined; under the
+generalized Bayes posterior it is the most likely outcome for the average economy but not well determined
+for individual countries. The complete ordering $\tau = 0.10 < 0.25 < 0.50$ of the cumulated
+responses has probability above 0.90 for \Sexpr{n90(ir, "p_cum_ordered")} of the 28 countries
+(\Sexpr{n90(irg, "p_cum_ordered")} under generalized Bayes): the ordering stated in
+Section~\ref{sec:structural-app} holds for the posterior medians, but the intermediate levels are not
+sharply separated. The 90\% interval of the difference between the median system and the mean model
+contains zero for \Sexpr{sum(ir$diff_mean_q50_lo < 0 & ir$diff_mean_q50_hi > 0)} of the 28 countries,
+which supports the statement that the two agree. Total connectedness at $\tau = 0.10$ exceeds that of the
+mean model with probability \Sexpr{f2(cs$q10_vs_mean[["p_greater"]])}
+(\Sexpr{f2(csg$q10_vs_mean[["p_greater"]])} under generalized Bayes) and is more than twice as large with
+probability \Sexpr{f2(cs$q10_vs_mean[["p_twice"]])} (\Sexpr{f2(csg$q10_vs_mean[["p_twice"]])}). The United
+States is the largest net transmitter with probability at least \Sexpr{f2(min(cs$us_top))} in every model
+(\Sexpr{f2(min(csg$us_top))}), and its net transmission at $\tau = 0.10$ is more than twice that of the
+mean model with probability \Sexpr{f2(cs$usnet_q10_twice_mean)} (\Sexpr{f2(csg$usnet_q10_twice_mean)}).
+
+\paragraph{Predictive densities.} Intervals for the density statistics of
+Section~\ref{sec:densities-app} come from a moving-block bootstrap over origins (blocks of eight quarters,
+2,000 replications). For US growth four quarters ahead, the ratio of the standard deviation of the 5\%
+quantile to that of the median is \Sexpr{f2(dget("US.y", "sd05_50"))} (90\% interval
+\Sexpr{f2(dget("US.y", "sd05_50", "lo"))}--\Sexpr{f2(dget("US.y", "sd05_50", "hi"))}), the correlation of
+the 5\% quantile with the median is \Sexpr{f2(dget("US.y", "cor05"))}
+(\Sexpr{f2(dget("US.y", "cor05", "lo"))}--\Sexpr{f2(dget("US.y", "cor05", "hi"))}) and that of the 95\%
+quantile \Sexpr{f2(dget("US.y", "cor95"))} (\Sexpr{f2(dget("US.y", "cor95", "lo"))}--\Sexpr{f2(dget("US.y",
+"cor95", "hi"))}). The asymmetry is significant for the United States and Germany. It is not a general
+pattern: for Japan the 95\% quantile, not the 5\% quantile, moves with the median (correlations
+\Sexpr{f2(dget("JP.y", "cor05"))} and \Sexpr{f2(dget("JP.y", "cor95"))}). The in-sample over-dispersion is
+significant: a binomial test rejects 90\% coverage of the central band in all eight variable-horizon cases
+(largest $p$-value \Sexpr{sprintf("%.3f", max(vd$coverage$p))}).
+
+\paragraph{Out-of-sample comparison.} With 79 origins and multi-step forecasts, we test equal quantile
+scores of QBGVAR and BGVAR with the \citet{diebold1995} statistic with the \citet{harvey1997} correction
+and with the conditional test of \citet{giacomini2006}, and adjust the $p$-values for the 20 comparisons
+of each horizon and level with the \citet{holm1979} procedure. To gain power, we also test the average
+loss differential across the four variables. After split conformal calibration, QBGVAR has the lower
+pooled quantile score at $\tau = 0.10$ for both horizons, but the difference is not significant
+($p = \Sexpr{f3(pget(1, 0.1, "split", "p"))}$ at $h = 1$ and $\Sexpr{f3(pget(4, 0.1, "split", "p"))}$ at
+$h = 4$; $p = \Sexpr{f3(vo$lower_tail[["p"]])}$ for all levels $\tau \le 0.25$ and both horizons jointly).
+Without calibration the mean model is significantly better at the upper quantiles
+($p < 0.001$ for the pooled test at $\tau = 0.75$ and $0.90$, $h = 4$). Calibration restores correct
+unconditional coverage: the \citet{kupiec1995} test rejects in \Sexpr{bget("QBGVAR", "split", 1, "kupiec")}
+of the 20 cases at $h = 1$ and in \Sexpr{bget("QBGVAR", "split", 4, "kupiec")} at $h = 4$. It does not restore
+conditional coverage. The dynamic quantile test of \citet{engle2004} still rejects in
+\Sexpr{bget("QBGVAR", "split", 1, "dq")} and \Sexpr{bget("QBGVAR", "split", 4, "dq")} cases
+(\Sexpr{bget("BGVAR", "split", 1, "dq")} and \Sexpr{bget("BGVAR", "split", 4, "dq")} for BGVAR); at $h = 4$
+the overlapping forecast errors make the independence tests over-reject.
+
+<<claims-table, echo = FALSE, results = "asis">>=
+rw <- function(...) cat(paste(..., sep = " & "), "\\\\\n")
+cat("\\begin{table}[p]\n\\centering\\footnotesize\n\\begin{tabular}{>{\\raggedright\\arraybackslash}p{4.4cm}>{\\raggedright\\arraybackslash}p{4.4cm}>{\\raggedright\\arraybackslash}p{4.8cm}}\n\\toprule\n",
+    "Claim & Test & Result \\\\\n\\midrule\n", sep = "")
+rw("Chains have converged", "Rank $\\widehat{R} \\le 1.01$, bulk and tail ESS $\\ge 400$, MCSE",
+   paste0("Holds: ", p1(okc(cvA)), "\\% (ALD), ", p1(okc(cvG)), "\\% (GB) of equations; tail ESS $<400$ in ",
+          sum(cvA$ess_tail_min < 400), " ALD equations"))
+rw("", "Geweke $|z| > 1.96$, nominal 5\\%", paste0("Mild excess: ", p1(mean(cvA$geweke_share)), "\\% (ALD), ",
+   p1(mean(cvG$geweke_share)), "\\% (GB)"))
+rw("GIRF and GFEVD are computed correctly", "Closed forms; Pesaran--Shin case; BGVAR on the mean model",
+   "Holds: equal to machine precision (package tests)")
+rw("Credible bands of the responses", paste0("Monte Carlo, ", nrep, " samples $\\times$ 2 DGPs, true GIRF in band"),
+   paste0("GB 90\\% band: ", p1(ca("gb", "in90")), "\\% ($h \\ge 4$: near nominal); ALD: ",
+          p1(ca("ald", "in90")), "\\% (too narrow)"))
+rw("Lower-tail response larger than mean", "Posterior probability, paired draws, $h = 1$",
+   paste0("ALD: $P \\ge 0.9$ for ", n90(ir, "p_h1_q10_lt_mean"), " of 28. GB: ", n90(irg, "p_h1_q10_lt_mean"),
+          " of 28; average economy ", f2(vg$agg[["p_h1_avg_q10_lt_mean"]])))
+rw("$\\tau = 0.10$ system is stable", "Share of stable posterior draws",
+   paste0("ALD: median radius ", f2(res("radius.rds")$median_radius[1]), ". GB: ", p1(vg$global_info$share_stable[1]), "\\% of draws (median radius ",
+          f2(vg$global_info$median_radius[1]), ")"))
+rw("Ordering $\\tau = 0.10 < 0.25 < 0.50$", "Posterior probability, cumulated year-1 response",
+   paste0("Holds for posterior medians; $P \\ge 0.9$ for ", n90(ir, "p_cum_ordered"), " (ALD), ",
+          n90(irg, "p_cum_ordered"), " (GB) of 28"))
+rw("Mean model $\\approx$ median system", "90\\% interval of the difference",
+   paste0("Holds: contains 0 for ", sum(ir$diff_mean_q50_lo < 0 & ir$diff_mean_q50_hi > 0), " of 28"))
+rw("Network denser in the lower tail", "$P(\\text{TC}_{0.10} > \\text{TC}_{\\text{mean}})$; $P(> 2\\times)$",
+   paste0("Holds: ", f2(cs$q10_vs_mean[["p_greater"]]), "; twice as dense: ", f2(cs$q10_vs_mean[["p_twice"]]),
+          " (GB ", f2(csg$q10_vs_mean[["p_twice"]]), ")"))
+rw("US is the largest net transmitter", "Posterior probability per model",
+   paste0("Holds: $\\ge$ ", f2(min(cs$us_top)), " (GB $\\ge$ ", f2(min(csg$us_top)), ")"))
+rw("US net transmission doubles at $\\tau = 0.10$", "$P(\\text{NET}_{0.10} > 2\\,\\text{NET}_{\\text{mean}})$",
+   paste0("Probable: ", f2(cs$usnet_q10_twice_mean), " (GB ", f2(csg$usnet_q10_twice_mean), ")"))
+rw("Growth-at-risk more volatile than the median (US)", "Block bootstrap, sd ratio",
+   paste0("Holds: ", f2(dget("US.y", "sd05_50")), " [", f2(dget("US.y", "sd05_50", "lo")), ", ",
+          f2(dget("US.y", "sd05_50", "hi")), "]"))
+rw("5\\% quantile moves with the median", "Block bootstrap, correlations",
+   paste0("Holds for US and DE; reversed for JP (", f2(dget("JP.y", "cor05")), " vs ", f2(dget("JP.y", "cor95")), ")"))
+rw("In-sample densities too wide", "Binomial test of 90\\% coverage",
+   paste0("Holds: rejected in 8 of 8 cases"))
+rw("Clamped tails restore calibration", "Binomial test of 10\\% tail shares, $h = 1$",
+   paste0("Holds: ", p1(vd$tails$below10[vd$tails$tails == "clamp" & vd$tails$horizon == 1]), "\\% and ",
+          p1(vd$tails$above90[vd$tails$tails == "clamp" & vd$tails$horizon == 1]), "\\%, not rejected"))
+rw("Calibration restores coverage", "Kupiec; Christoffersen; DQ",
+   paste0("Unconditional only: Kupiec ", bget("QBGVAR", "split", 1, "kupiec"), "/20; DQ ",
+          bget("QBGVAR", "split", 1, "dq"), "/20 and ", bget("QBGVAR", "split", 4, "dq"), "/20"))
+rw("QBGVAR more accurate in the lower tail", "Pooled DM--HLN and Giacomini--White, Holm",
+   paste0("Not significant: $p = ", f3(pget(1, 0.1, "split", "p")), "$, $", f3(pget(4, 0.1, "split", "p")),
+          "$ at $\\tau = 0.10$"))
+rw("BGVAR more accurate in the upper tail (raw)", "Pooled DM--HLN", "Holds: $p < 0.001$ at $h = 4$")
+cat("\\bottomrule\n\\end{tabular}\n\\caption{\\label{tab:claims} Claims made in the paper, the test applied ",
+    "and the result. ALD: asymmetric Laplace posterior; GB: generalized Bayes posterior; TC: total ",
+    "connectedness; DQ: dynamic quantile test.}\n\\end{table}\n", sep = "")
+@
+\clearpage
