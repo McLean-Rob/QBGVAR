@@ -1,0 +1,512 @@
+\documentclass[article]{jss}
+
+%% -- LaTeX packages and custom commands ---------------------------------------
+\usepackage{thumbpdf,lmodern}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{booktabs,multirow,array}
+\usepackage{framed}
+
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\T}{\top}
+%% function names as in the current JSS style guide (not defined by this version of jss.cls)
+\providecommand{\fct}[1]{\texttt{\detokenize{#1}()}}
+\providecommand{\class}[1]{`\texttt{\detokenize{#1}}'}
+\DeclareMathOperator{\diag}{diag}
+
+%% -- Article metainformation ---------------------------------------------------
+\author{Robert McLean\\Independent Researcher}
+\Plainauthor{Robert McLean}
+
+\title{\pkg{QBGVAR}: Quantile Bayesian Global Vector Autoregressions in \proglang{R}}
+\Plaintitle{QBGVAR: Quantile Bayesian Global Vector Autoregressions in R}
+\Shorttitle{\pkg{QBGVAR}: Quantile Bayesian GVARs in \proglang{R}}
+
+\Abstract{
+  This paper introduces the \proglang{R} package \pkg{QBGVAR}, which estimates Bayesian global vector
+  autoregressions (GVARs) at the conditional mean and at a grid of conditional quantiles. Every country
+  model is estimated equation by equation with Bayesian quantile regression, either under the asymmetric
+  Laplace working likelihood or as a generalized Bayes posterior whose learning rate is calibrated to a
+  heteroskedasticity and autocorrelation robust sandwich variance. For every quantile level the country
+  models are stacked into a complete global system, so that generalized impulse responses, forecast error
+  variance decompositions and Diebold-Yilmaz connectedness can be compared across the mean and the
+  quantiles. Because responses at a fixed quantile do not describe how a shock moves the whole predictive
+  distribution, the package also simulates the global system with random quantile levels, which yields
+  distributional scenarios, quantile-on-quantile surfaces and Growth-at-Risk densities with skewed
+  $t$ fits, expected shortfall and entropy measures. Out-of-sample backtests, conformal calibration and
+  tests of probability integral transforms are part of the package. The mean model reproduces \pkg{BGVAR}
+  exactly, and the computationally intensive parts are written in \proglang{C++} and run in parallel with
+  reproducible random number streams. We illustrate the package with a 28-country application on the
+  international transmission of a shock to US equity prices to the tails of output growth.
+}
+
+\Keywords{global vector autoregressions, quantile regression, Bayesian inference, Growth-at-Risk,
+  connectedness, conformal prediction, \proglang{R}}
+\Plainkeywords{global vector autoregressions, quantile regression, Bayesian inference, Growth-at-Risk,
+  connectedness, conformal prediction, R}
+
+\Address{
+  Robert McLean\\
+  Independent Researcher\\
+  Managua, Nicaragua\\
+  ORCiD: \url{https://orcid.org/0000-0003-1575-2080}\\
+  E-mail: \email{rmclean.econ@gmail.com}
+}
+
+\begin{document}
+
+<<setup, include = FALSE>>=
+library("knitr")
+opts_chunk$set(prompt = TRUE, comment = NA, tidy = FALSE, fig.path = "figures/", dev = "pdf",
+               fig.align = "center", highlight = FALSE, size = "small")
+options(prompt = "R> ", continue = "+  ", width = 76, useFancyQuotes = FALSE, digits = 3)
+res <- function(f) readRDS(file.path("results", f))
+@
+
+%% -- Introduction --------------------------------------------------------------
+\section{Introduction} \label{sec:intro}
+
+Since \citet{adrian2019} showed that financial conditions move the lower quantiles of future output
+growth much more than its median, quantile methods have become a standard tool for the analysis of
+macroeconomic risk. Growth-at-Risk, Inflation-at-Risk and related measures are now regularly reported
+by central banks and international organizations. Most applications are, however, single-equation and
+single-country: the conditional quantiles of one variable are regressed on a small number of
+predictors. Questions about the international transmission of risk need a multicountry system. How does
+a fall in US equity prices shift the left tail of output growth in Europe and Asia? Is the network of
+spillovers between economies denser in bad times than on average? Does a shock that has a modest effect
+on the median raise the probability of a recession abroad?
+
+Global vector autoregressions \citep[GVARs,][]{pesaran2004, dees2007} are the standard framework for
+the mean version of these questions. Each country is described by a small vector autoregression
+augmented with weakly exogenous foreign (``star'') variables that are weighted averages of the other
+countries' variables, and the country models are combined into one global system through the weights.
+In \proglang{R}, the package \pkg{BGVAR} \citep{boeck2022} estimates Bayesian GVARs with a choice of
+shrinkage priors and stochastic volatility and provides impulse responses, variance and historical
+decompositions, and unconditional and conditional forecasts. Like the rest of the GVAR literature, it
+works at the conditional mean.
+
+On the quantile side, \proglang{R} offers frequentist quantile regression in \pkg{quantreg}
+\citep{koenker2023quantreg} and Bayesian quantile regression for single equations, for example in
+\pkg{bayesQR} \citep{benoit2017}. Quantile vector autoregressions for a single economy have been
+proposed by \citet{chavleishvili2024}, and connectedness measures based on quantile VARs by
+\citet{ando2022}; the latter are available in the \pkg{ConnectednessApproach} package
+\citep{gabauer2022connectedness}. \citet{korobilis2023} estimate the quantiles of a factor-augmented
+VAR to monitor multicountry macroeconomic risk. To our knowledge, no software estimates a complete
+multicountry quantile system with the GVAR structure, compares it with the mean model and provides the
+tools needed to evaluate and calibrate its tail forecasts.
+
+\pkg{QBGVAR} fills this gap. For each quantile level $\tau$ in a grid, it estimates every equation of every
+country model by Bayesian quantile regression with the same data, weights and lags as the mean model,
+stacks the country models into a global system for that quantile, and returns the mean model and every
+quantile together. The theory behind the model, including the identification of the distributional
+scenarios and the properties of the generalized Bayes posterior in this setting, is developed in a
+companion paper \citep{mclean_preprint}. This paper describes the software, sets out the econometric
+framework that it implements and illustrates a complete workflow. Its structure follows that of
+\citet{boeck2022}, so that readers familiar with \pkg{BGVAR} can see what changes when the mean is
+replaced by a set of quantiles.
+
+The package rests on five design decisions.
+%
+\begin{enumerate}
+  \item \emph{One call, one object.} The estimation function \fct{qbgvar} takes the arguments of
+    \fct{bgvar} and returns the mean model (a \class{bgvar} object identical to the one \pkg{BGVAR}
+    returns with the same seed) together with the quantile models. Methods for \fct{irf}, \fct{gfevd},
+    \fct{coef} and \fct{print} dispatch on the result.
+  \item \emph{Comparison with the mean everywhere.} Every output carries a \code{model} column
+    (\code{"mean"}, \code{"q0.10"}, \ldots), and plots and tables compare the mean model with the
+    quantiles by default.
+  \item \emph{Two kinds of responses.} Responses of the global system with every equation held at its
+    $\tau$-quantile (``fixed-quantile'' responses) are cheap and directly comparable with the mean
+    model. Responses of the whole predictive distribution require simulation with random quantile levels
+    and are provided separately.
+  \item \emph{Evaluation in the package.} Tail forecasts are useful only if they are calibrated. Backtests,
+    score comparisons, conformal calibration and tests of probability integral transforms (PITs) are part
+    of the package rather than left to the user.
+  \item \emph{Speed without approximation.} Countries, quantiles and chains are independent Markov
+    chains and run in parallel with reproducible random number streams; samplers, stacking, simulation
+    and variance decompositions are written in \proglang{C++}.
+\end{enumerate}
+
+The paper is organized as follows. Section~\ref{sec:framework} describes the econometric framework:
+the country quantile models, the two inference schemes and their priors, the global system per
+quantile, structural inference, distributional simulation, and the density and evaluation tools.
+Section~\ref{sec:package} describes the package. Section~\ref{sec:application} illustrates it with an
+application to the international transmission of a shock to US equity prices.
+Section~\ref{sec:performance} reports computing times and Section~\ref{sec:summary} concludes.
+
+%% -- Econometric framework -----------------------------------------------------
+\section{Econometric framework} \label{sec:framework}
+
+\subsection{Country quantile models} \label{sec:country}
+
+We use the notation of \citet{boeck2022}. There are $N$ units, which we call countries, indexed by
+$i = 1, \ldots, N$. Country $i$ has a $k_i$-dimensional vector of endogenous variables
+$\bm{y}_{it} = (y_{i1,t}, \ldots, y_{ik_i,t})^\T$. For pre-specified weights $w_{ij}$ with $w_{ii} = 0$
+and $\sum_j w_{ij} = 1$, the weakly exogenous variables are
+\begin{equation*}
+  \bm{y}^*_{it} = \sum_{j=1}^N w_{ij} \bm{y}_{jt},
+\end{equation*}
+where, as in \pkg{BGVAR}, different weights can be used for different variable types. The mean model
+of country $i$ is the VARX$^*$
+\begin{equation}
+  \bm{y}_{it} = \bm{a}_{i0} + \bm{a}_{i1} t + \sum_{p=1}^P \bm{\Phi}_{ip} \bm{y}_{i,t-p}
+    + \sum_{q=0}^Q \bm{\Lambda}_{iq} \bm{y}^*_{i,t-q} + \bm{\varepsilon}_{it},
+  \qquad \bm{\varepsilon}_{it} \sim \mathcal{N}(\bm{0}, \bm{\Sigma}_{it}), \label{eq:varx}
+\end{equation}
+estimated with the shrinkage priors and stochastic volatility of \pkg{BGVAR}.
+
+A vector of conditional quantiles has no natural multivariate analogue of~\eqref{eq:varx}, because
+quantiles of a vector are not defined without an ordering. Following \citet{chavleishvili2024}, we
+order the domestic variables of each country and model the conditional quantile of each variable given
+the past, the foreign variables and the domestic variables ordered before it. Let
+$\mathcal{F}_{im,t}$ be the information set made of $\{\bm{y}_{i,t-p}\}_{p \ge 1}$,
+$\{\bm{y}^*_{i,t-q}\}_{q \ge 0}$ and $y_{i1,t}, \ldots, y_{i,m-1,t}$. For equation $m = 1, \ldots, k_i$
+and quantile level $\tau \in (0,1)$,
+\begin{equation}
+  Q_\tau(y_{im,t} \mid \mathcal{F}_{im,t}) = a_{im0}(\tau) + a_{im1}(\tau) t
+    + \sum_{l < m} \gamma_{iml}(\tau)\, y_{il,t}
+    + \sum_{p=1}^P \bm{\phi}_{imp}(\tau)^\T \bm{y}_{i,t-p}
+    + \sum_{q=0}^Q \bm{\lambda}_{imq}(\tau)^\T \bm{y}^*_{i,t-q}. \label{eq:qcountry}
+\end{equation}
+Writing $\bm{x}_{im,t}$ for the regressors and $\bm{\beta}_{im}(\tau)$ for the coefficients,
+\eqref{eq:qcountry} is the linear quantile regression
+$Q_\tau(y_{im,t} \mid \bm{x}_{im,t}) = \bm{x}_{im,t}^\T \bm{\beta}_{im}(\tau)$ \citep{koenker1978}. The
+coefficients are estimated separately for every country, equation and quantile level, which makes the
+estimation problem embarrassingly parallel.
+
+Collecting the equations of country $i$ at level $\tau$ gives the structural form
+\begin{equation}
+  \bm{A}_{i0}(\tau) \bm{y}_{it} = \bm{a}_{i0}(\tau) + \bm{a}_{i1}(\tau) t
+  + \sum_{p=1}^P \bm{\Phi}_{ip}(\tau) \bm{y}_{i,t-p} + \sum_{q=0}^Q \bm{\Lambda}_{iq}(\tau) \bm{y}^*_{i,t-q}
+  + \bm{e}_{it}(\tau), \label{eq:qstruct}
+\end{equation}
+where $\bm{A}_{i0}(\tau)$ is lower unitriangular with $-\gamma_{iml}(\tau)$ below the diagonal and
+each element of $\bm{e}_{it}(\tau)$ has conditional $\tau$-quantile zero. The recursive ordering plays
+two roles. It makes~\eqref{eq:qstruct} a complete description of the joint conditional distribution of
+$\bm{y}_{it}$ once the whole quantile process $\tau \mapsto \bm{\beta}_{im}(\tau)$ is known
+(Section~\ref{sec:simulation}), and it defines the contemporaneous transmission of shocks within a
+country in the scenario analysis. The ordering is the column order of the country data, as in the
+Cholesky identification of \pkg{BGVAR}.
+
+\subsection{Bayesian inference} \label{sec:inference}
+
+\paragraph{Asymmetric Laplace working likelihood.}
+For one equation, drop the indices $i$ and $m$ and write $\bm{\beta} = \bm{\beta}(\tau)$, $y_t$ and
+$\bm{x}_t$, $t = 1, \ldots, T$. The default inference uses the asymmetric Laplace distribution (ALD)
+as a working likelihood \citep{yu2001},
+\begin{equation*}
+  p(\bm{y} \mid \bm{\beta}, \sigma) = \left\{\frac{\tau(1-\tau)}{\sigma}\right\}^T
+  \exp\left\{-\frac{1}{\sigma} \sum_{t=1}^T \rho_\tau(y_t - \bm{x}_t^\T \bm{\beta})\right\},
+\end{equation*}
+with the check loss $\rho_\tau(u) = u\{\tau - \1(u < 0)\}$, whose maximizer in $\bm{\beta}$ is the
+quantile regression estimate. We use the location-scale mixture of \citet{kozumi2011},
+\begin{equation*}
+  y_t = \bm{x}_t^\T \bm{\beta} + \theta v_t + \psi \sqrt{\sigma v_t}\, z_t, \qquad
+  v_t \sim \mathcal{E}(\sigma), \quad z_t \sim \mathcal{N}(0, 1),
+\end{equation*}
+with $\theta = (1 - 2\tau)/\{\tau(1-\tau)\}$, $\psi^2 = 2/\{\tau(1-\tau)\}$ and $\mathcal{E}(\sigma)$ the
+exponential distribution with mean $\sigma$. Conditional on the latent $v_t$ the model is a
+heteroskedastic linear regression, which gives a Gibbs sampler with four blocks:
+%
+\begin{enumerate}
+  \item $\bm{\beta} \mid \bm{v}, \sigma, \bm{V} \sim \mathcal{N}(\bm{\mu}, \bm{\Omega})$ with
+    $\bm{\Omega}^{-1} = \sum_t w_t \bm{x}_t \bm{x}_t^\T + \bm{V}^{-1}$,
+    $\bm{\mu} = \bm{\Omega}\{\sum_t w_t \bm{x}_t (y_t - \theta v_t) + \bm{V}^{-1}\underline{\bm{\beta}}\}$
+    and $w_t = 1/(\psi^2 \sigma v_t)$, where $\underline{\bm{\beta}}$ and $\bm{V}$ are the prior mean and
+    (diagonal) prior variance;
+  \item $v_t \mid \bm{\beta}, \sigma \sim \mathcal{GIG}(1/2, \chi_t, \kappa)$ independently, with
+    $\chi_t = (y_t - \bm{x}_t^\T \bm{\beta})^2/(\psi^2\sigma)$ and $\kappa = \theta^2/(\psi^2\sigma) + 2/\sigma$;
+  \item $\sigma \mid \bm{\beta}, \bm{v} \sim \mathcal{IG}\big(a_\sigma + 3T/2,\;
+    b_\sigma + \sum_t v_t + \sum_t (y_t - \bm{x}_t^\T\bm{\beta} - \theta v_t)^2/(2\psi^2 v_t)\big)$,
+    with $a_\sigma = 3$, $b_\sigma = 2$;
+  \item the shrinkage parameters in $\bm{V}$ (see below).
+\end{enumerate}
+%
+The generalized inverse Gaussian draws use the ratio-of-uniforms algorithm of \pkg{GIGrvg}
+\citep{leydold2023}, as in \pkg{BGVAR}. All variables are standardized equation by equation before
+sampling, and the draws are transformed back to the original scale.
+
+\paragraph{Priors.} Two priors are available for the slope coefficients. The default
+(\code{prior = "HS"}) is the horseshoe \citep{carvalho2010},
+\begin{equation*}
+  \beta_j \mid \lambda_j, \vartheta \sim \mathcal{N}(\underline{\beta}_j, \lambda_j^2 \vartheta^2), \qquad
+  \lambda_j \sim \mathcal{C}^+(0,1), \qquad \vartheta \sim \mathcal{C}^+(0,1),
+\end{equation*}
+sampled with the auxiliary inverse-gamma representation of \citet{makalic2016}; it has no tuning
+parameters and adapts the amount of shrinkage to each equation, which matters because the number of
+regressors per equation in a GVAR ($k_i P + k_i^*(Q+1) + m - 1$ plus deterministic terms) is large
+relative to the sample in the tails. The alternative (\code{prior = "normal"}) is a fixed Gaussian prior
+$\beta_j \sim \mathcal{N}(\underline{\beta}_j, v_0)$ on the standardized coefficients with $v_0 = 10$ by
+default. Intercepts and trends always receive the Gaussian prior. The prior mean $\underline{\beta}_j$
+is zero for all coefficients except the first own lag, whose prior mean is set by
+\code{control$prmean} (zero by default, which suits data in growth rates; one corresponds to the random
+walk prior mean of the Minnesota tradition).
+
+\paragraph{Generalized Bayes with a calibrated learning rate.}
+The ALD is a working likelihood: the posterior mean of $\bm{\beta}$ is a good estimator of the
+quantile regression coefficients, but its posterior variance is not the sampling variance of the
+quantile regression estimator, and credible intervals can be far too narrow when the data are not
+asymmetric Laplace \citep{yang2016}. \pkg{QBGVAR} therefore offers (\code{inference = "gb"}) the
+generalized Bayes posterior \citep{bissiri2016}
+\begin{equation}
+  \pi_\eta(\bm{\beta} \mid \bm{y}) \propto \exp\left\{-\eta \sum_{t=1}^T \rho_\tau(y_t - \bm{x}_t^\T
+  \bm{\beta})\right\} \mathcal{N}(\bm{\beta} \mid \underline{\bm{\beta}}, \bm{V}), \label{eq:gb}
+\end{equation}
+with a learning rate $\eta > 0$ chosen for each country, equation and quantile, in the spirit of
+\citet{hardy_korobilis}. The learning rate is calibrated so that the posterior variances match those
+of a robust sandwich. Let $\hat{\bm{\beta}}$ be the penalized quantile regression estimate with penalty
+$\bm{P} = \bm{V}^{-1}$, obtained by majorize-minimize iterations \citep{hunter2000}, and
+$\hat{u}_t = y_t - \bm{x}_t^\T \hat{\bm{\beta}}$. The curvature of the expected check loss is estimated
+by the kernel estimator of \citet{powell1991},
+\begin{equation*}
+  \hat{\bm{J}} = \frac{1}{T} \sum_t \frac{1}{h}\varphi\!\left(\frac{\hat{u}_t}{h}\right) \bm{x}_t \bm{x}_t^\T,
+\end{equation*}
+with a Gaussian kernel $\varphi$ and the bandwidth of \citet{hall1988} mapped to residual units with a
+robust scale estimate as in \citet[Section 3.4]{koenker2005}; residuals that the quantile regression
+interpolates exactly carry no information on the density at zero and are left out of the average. The
+covariance of the scores $\bm{s}_t = \bm{x}_t\{\tau - \1(\hat{u}_t < 0)\}$ is estimated by the
+heteroskedasticity and autocorrelation consistent estimator of \citet{newey1987},
+$\hat{\bm{I}} = \hat{\bm{\Gamma}}_0 + \sum_{l=1}^L (1 - \frac{l}{L+1})(\hat{\bm{\Gamma}}_l + \hat{\bm{\Gamma}}_l^\T)$
+with $L = \lfloor 4 (T/100)^{2/9} \rfloor$ by default. The target variances are the diagonal elements
+$t_j$ of the penalized sandwich
+$(\hat{\bm{J}} + \bm{P}/T)^{-1} \hat{\bm{I}} (\hat{\bm{J}} + \bm{P}/T)^{-1}$. A Laplace approximation
+of~\eqref{eq:gb} gives posterior variances $d_j(\eta) = T [(\eta T \hat{\bm{J}} + \bm{P})^{-1}]_{jj}$ (on
+the scale of $\sqrt{T}(\bm{\beta} - \hat{\bm{\beta}})$). The learning rate solves
+\begin{equation*}
+  \hat\eta = \arg\min_{\eta > 0} \sum_j \left\{\log \frac{d_j(\eta)}{t_j}\right\}^2,
+\end{equation*}
+by golden-section search over $\log\eta \in [-12, 12]$. The logarithmic discrepancy treats bands that are
+too wide and too narrow symmetrically and, unlike a squared ratio, remains well behaved when regressors
+are nearly collinear; with a flat prior its solution is the geometric mean of the ratios
+$[\hat{\bm{J}}^{-1}]_{jj}/t_j$. Because $\exp\{-\eta\rho_\tau(u)\}$ is the kernel of an ALD with scale
+$1/\eta$, \eqref{eq:gb} is sampled with the Gibbs sampler above with $\sigma$ fixed at $1/\hat\eta$, so
+the generalized Bayes posterior costs essentially the same as the ALD posterior and mixes equally well.
+Only the Gaussian prior is available with \code{inference = "gb"}, because the calibration needs a fixed
+prior precision.
+
+\paragraph{Convergence-based stopping.} Each country, quantile and chain is an independent Markov chain.
+With \code{draws = "auto"}, every chain is extended in batches (1{,}000 draws by default) until the
+rank-normalized split $\widehat{R}$ of \citet{vehtari2021} is below 1.01 and the bulk effective sample
+size is at least 400 for every coefficient of the equation, or until a maximum number of draws is
+reached. Easy equations stop early and only difficult ones run long. The diagnostics are returned per
+country, quantile and equation.
+
+\subsection{The global system at each quantile} \label{sec:global}
+
+The country models are combined exactly as in \pkg{BGVAR}. For a quantile level $\tau$ and one posterior
+draw, the reduced form of~\eqref{eq:qstruct} is
+\begin{equation*}
+  \bm{y}_{it} = \bm{A}_{i0}(\tau)^{-1}\Big\{\bm{a}_{i0}(\tau) + \bm{a}_{i1}(\tau)t + \sum_p
+  \bm{\Phi}_{ip}(\tau)\bm{y}_{i,t-p} + \sum_q \bm{\Lambda}_{iq}(\tau) \bm{y}^*_{i,t-q}\Big\} + \bm{u}_{it}(\tau),
+\end{equation*}
+with $\bm{u}_{it}(\tau) = \bm{A}_{i0}(\tau)^{-1}\bm{e}_{it}(\tau)$. With the link matrices $\bm{W}_i$ that
+build $\bm{y}^*_{it} = \bm{W}_i \bm{y}_t$ from the global vector $\bm{y}_t = (\bm{y}_{1t}^\T, \ldots,
+\bm{y}_{Nt}^\T)^\T$ of dimension $k = \sum_i k_i$, and selection matrices $\bm{S}_i$ with
+$\bm{y}_{it} = \bm{S}_i \bm{y}_t$, stacking the countries gives
+\begin{equation}
+  \bm{G}(\tau) \bm{y}_t = \bm{b}_0(\tau) + \bm{b}_1(\tau) t + \sum_{p=1}^{P^*} \bm{H}_p(\tau) \bm{y}_{t-p}
+  + \bm{u}_t(\tau), \label{eq:qglobal}
+\end{equation}
+with $\bm{G}(\tau)$ the stacked $\bm{S}_i - \bm{A}_{i0}(\tau)^{-1}\bm{\Lambda}_{i0}(\tau)\bm{W}_i$, and
+the global VAR
+$\bm{y}_t = \bm{G}(\tau)^{-1}\{\bm{b}_0(\tau) + \bm{b}_1(\tau)t\} + \sum_p \bm{F}_p(\tau)\bm{y}_{t-p}
++ \bm{G}(\tau)^{-1}\bm{u}_t(\tau)$ with $\bm{F}_p(\tau) = \bm{G}(\tau)^{-1}\bm{H}_p(\tau)$ and
+$P^* = \max(P,Q)$. Draws whose companion matrix has spectral radius above 1.05 are discarded, as in
+\pkg{BGVAR} and \citet{dees2007}.
+
+Structural analysis needs a covariance matrix of the residuals. Quantile regression does not provide
+one, so, as in the quantile connectedness literature \citep{ando2022}, we use for each country and draw
+the sample covariance $\hat{\bm{\Sigma}}_{e,i}(\tau)$ of the residuals $\bm{e}_{it}(\tau)$ evaluated at that
+draw, and $\bm{\Sigma}_{u,i}(\tau) = \bm{A}_{i0}(\tau)^{-1}\hat{\bm{\Sigma}}_{e,i}(\tau)\bm{A}_{i0}(\tau)^{-\T}$.
+The global covariance is block diagonal in the country residuals, as in the mean model.
+
+System~\eqref{eq:qglobal} describes the world economy when every equation sits at its $\tau$-quantile.
+We call it the fixed-quantile system. Draws of different countries come from independent chains and are
+combined by position after thinning them to a common number of draws.
+
+\subsection{Structural inference} \label{sec:structural}
+
+\paragraph{Fixed-quantile impulse responses.} Generalized impulse responses \citep{koop1996,
+pesaran1998} of the fixed-quantile system to a shock in variable $j$ are computed, as in \pkg{BGVAR},
+from the impact matrix $\bm{B}_0(\tau) = \bm{G}(\tau)^{-1}\bm{\Sigma}_u(\tau)$ with a unit impact on the
+shocked variable,
+\begin{equation*}
+  \bm{\psi}_j^{(h)}(\tau) = \frac{\bm{\Phi}^{(h)}(\tau)\bm{B}_0(\tau)\bm{e}_j}{[\bm{B}_0(\tau)]_{jj}}\,\delta,
+  \qquad h = 0, 1, \ldots,
+\end{equation*}
+where $\bm{\Phi}^{(h)}(\tau)$ are the moving average matrices of the global VAR
+($\bm{\Phi}^{(0)} = \bm{I}$, $\bm{\Phi}^{(h)} = \sum_{p}\bm{F}_p\bm{\Phi}^{(h-p)}$), $\bm{e}_j$ is the
+$j$th unit vector and $\delta$ the size of the shock. The mean model uses the same
+formula with its own coefficients. Cholesky and sign-restricted identification are inherited from
+\pkg{BGVAR} and apply to each fixed-quantile system unchanged. The posterior distribution of the
+responses is obtained draw by draw.
+
+Fixed-quantile responses answer the question ``how does a shock propagate if the economy stays in its
+$\tau$ tail?''. For horizons beyond the impact period they are not the $\tau$-quantile of the response
+of the predictive distribution, because quantiles do not compose linearly over time: the 10\% quantile
+of output in two quarters is not obtained by feeding the 10\% quantile of output next quarter through
+the 10\% quantile equation. This is the motivation for the distributional simulation of
+Section~\ref{sec:simulation}.
+
+\paragraph{Variance decompositions and connectedness.} With the scaled responses
+$\psi^{\circ(h)}_{jl}(\tau) = [\bm{\Phi}^{(h)}(\tau)\bm{B}_0(\tau)]_{jl}/[\bm{B}_0(\tau)]_{ll}^{1/2}$, the
+generalized forecast error variance decomposition at horizon $H$ is
+\begin{equation*}
+  \tilde\theta_{jl}^{(H)}(\tau) = \frac{\sum_{h=0}^{H-1}\psi^{\circ(h)}_{jl}(\tau)^2}
+  {\sum_{l'=1}^k\sum_{h=0}^{H-1}\psi^{\circ(h)}_{jl'}(\tau)^2},
+\end{equation*}
+which is the decomposition of \pkg{BGVAR}; its rows sum to one by construction, as in the generalized
+decomposition of \citet{lanne2016}. The shares $\tilde\theta$ give the spillover table of \citet{diebold2012, diebold2014}: pairwise spillovers
+$\tilde\theta_{jl}$, the spillover received by $j$ from all others (FROM), transmitted by $l$ to all
+others (TO), their difference (NET) and total connectedness
+$C(\tau) = 100 \sum_{j \ne l}\tilde\theta_{jl}/k$. Rows and columns can be aggregated to countries,
+in which case FROM and TO measure spillovers between countries only. Net pairwise spillovers
+$\tilde\theta_{lj} - \tilde\theta_{jl}$ can be drawn as chord diagrams. Comparing $C(\tau)$ across $\tau$
+is the multicountry analogue of the quantile connectedness of \citet{ando2022}. The decompositions are
+posterior means over the stable draws.
+
+\paragraph{Dynamic connectedness.} Two routes give connectedness over time. When the mean model has
+stochastic volatility, its covariance matrix varies over time and the decomposition can be computed for
+every period with $\bm{\Sigma}_t$ and the full-sample coefficients. For the quantile models, the country
+models are re-estimated on rolling windows, each window is stacked into its global system and its
+decomposition gives one point of the series, as in \citet{diebold2014}.
+
+\subsection{Distributional simulation} \label{sec:simulation}
+
+If the coefficient process $u \mapsto \bm{\beta}_{im}(u)$ were known for all $u \in (0,1)$, the model
+would describe the whole conditional distribution: drawing $U_{im,t} \sim \mathcal{U}(0,1)$ and setting
+$y_{im,t} = \bm{x}_{im,t}^\T\bm{\beta}_{im}(U_{im,t})$ recursively generates draws from it, since a
+monotone conditional quantile function evaluated at a uniform variable has the conditional distribution
+\citep{koenker2006}. \pkg{QBGVAR} uses this construction, with three approximations. First, the
+coefficients are interpolated linearly in $u$ between the two estimated quantile levels that bracket $u$.
+Second, below the first and above the last grid level the coefficients are extrapolated so that the
+conditional quantile is log-linear in $u$ (respectively $1-u$); for $u < \tau_1$,
+\begin{equation*}
+  \bm{\beta}(u) = \bm{\beta}(\tau_1) + \frac{\log(u/\tau_1)}{\log(\tau_2/\tau_1)}
+  \{\bm{\beta}(\tau_2) - \bm{\beta}(\tau_1)\},
+\end{equation*}
+and symmetrically in the upper tail. This gives exponential tails, like those of the asymmetric Laplace
+distribution, instead of truncating the simulated distribution at the ends of the grid; the alternative
+\code{tails = "clamp"} holds the coefficients at the grid ends. Third, quantile crossing is not corrected
+inside the simulation. Crossing of the fitted quantiles at the observed regressors should therefore be
+checked; Section~\ref{sec:diagnostics} shows how and reports how rare it is in the application.
+
+Because the foreign variables enter contemporaneously, every step of the simulation solves
+\begin{equation*}
+  \bm{G}(\bm{U}_t)\bm{y}_t = \bm{b}_0(\bm{U}_t) + \bm{b}_1(\bm{U}_t) t + \sum_p \bm{H}_p(\bm{U}_t) \bm{y}_{t-p}
+\end{equation*}
+for the whole world, where $\bm{U}_t$ collects the quantile levels drawn for every equation. The paths
+integrate over parameter uncertainty (posterior draws) and over the future quantile levels (paths per
+draw).
+
+\paragraph{Scenarios.} A scenario changes one equation in selected periods and is compared with a
+baseline that uses the same random numbers (common random numbers), so the difference isolates the
+scenario without simulation noise in the comparison. In a quantile scenario
+(\code{type = "quantile"}) the quantile level of the equation of the shocked variable is fixed at
+$\theta$ in the scenario periods, for example equity returns at their 5\% conditional quantile for
+four quarters. In an impulse scenario (\code{type = "impulse"}) a constant $\delta$ is added to the
+structural equation of the shocked variable, so that the variables ordered after it in its country react
+contemporaneously. The effect of the scenario on the $p$-quantile of variable $j$ at horizon $h$,
+\begin{equation*}
+  \Delta_{j,h}(p) = Q_p\big(y_{j,t+h}^{\text{scenario}}\big) - Q_p\big(y_{j,t+h}^{\text{baseline}}\big),
+\end{equation*}
+is the distributional response; $\Delta_{j,h}(0.05)$ for output growth is the change in Growth-at-Risk.
+Evaluating $\Delta_{j,h}(p)$ on a grid of $\theta$ and $p$ gives a quantile-on-quantile surface in the
+spirit of \citet{sim2015}, here within a global system.
+
+\subsection{Predictive densities and evaluation} \label{sec:densities}
+
+\paragraph{Growth-at-Risk densities.} Simulating the system without a scenario from every date in the
+sample gives predictive quantiles of selected variables at every origin and horizon. They play the role
+of the conditional quantiles that \citet{adrian2019} obtain from single-equation quantile regressions,
+but they come from the whole global system and therefore account for foreign conditions and for the
+propagation over the forecast horizon. As in \citet{adrian2019}, the skewed $t$ distribution of
+\citet{azzalini2003}, with location $\mu$, scale $\omega$, shape $\alpha$ and degrees of freedom $\nu$,
+is fitted at each origin and horizon by minimizing the squared distance between its quantiles and the
+predictive quantiles at levels $0.05, 0.25, 0.75, 0.95$, with $\nu \in [1, 30]$. From the fitted
+distribution function $F$ the package reports Growth-at-Risk $F^{-1}(\pi)$, expected shortfall and
+expected longrise,
+\begin{equation*}
+  \mathrm{ES}_\pi = \frac{1}{\pi}\int_0^\pi F^{-1}(u)\,du, \qquad
+  \mathrm{LR}_\pi = \frac{1}{\pi}\int_{1-\pi}^1 F^{-1}(u)\,du,
+\end{equation*}
+and the downside and upside relative entropy of the unconditional density $g$ with respect to the
+conditional density $f$, $-\int_{-\infty}^{F^{-1}(0.5)}\{\log g(y) - \log f(y)\}f(y)\,dy$ and its upper
+counterpart \citep{adrian2019}.
+
+\paragraph{Out-of-sample evaluation.} \fct{qbgvar\_oos} re-estimates the quantile country models on
+expanding windows and forecasts from each origin with information available at that origin. For a
+sequence of $\tau$-quantile forecasts $q_t$ and outcomes $y_t$, with hits $I_t = \1(y_t \le q_t)$, the
+package computes the unconditional coverage test of \citet{kupiec1995}, the independence and conditional
+coverage tests of \citet{christoffersen1998}, the dynamic quantile test of \citet{engle2004} (regression
+of $I_t - \tau$ on a constant, lagged hits and the forecast), the quantile Mincer-Zarnowitz test of
+\citet{gaglianone2011} and the average quantile score $\bar{S} = P^{-1}\sum_t \rho_\tau(y_t - q_t)$.
+Two forecasts are compared by the ratio of their quantile scores and a \citet{diebold1995} test with
+the small-sample correction of \citet{harvey1997} and a Newey-West variance with $h-1$ lags. Predictive
+densities are evaluated with the Kolmogorov-Smirnov and Cram\'er-von Mises tests of uniformity of the
+PITs of \citet{rossi2019}, with asymptotic critical values for one-step forecasts and a moving block
+bootstrap for longer horizons.
+
+\paragraph{Conformal calibration.} Quantile forecasts of multicountry models are often miscalibrated in
+the tails, because the tails are estimated from few observations and the models are misspecified.
+\pkg{QBGVAR} calibrates them with the conformity scores $s_t = y_t - q_t$ of forecasts whose outcomes are
+already observed (for $h$-step forecasts, those made at least $h$ periods before). Split conformal
+calibration sets $\tilde{q}_t = q_t + \hat{Q}_\tau(s)$, the empirical $\tau$-quantile of past scores
+with the finite-sample correction $\lceil (n+1)\tau \rceil/n$, which is conformalized quantile
+regression \citep{romano2019} applied to one quantile with time-ordered data. Adaptive conformal
+inference \citep{gibbs2021} instead updates the level used in that empirical quantile after every
+outcome, $\tau_{t+1} = \tau_t + \gamma(\tau - I_t)$, which keeps the long-run hit rate at $\tau$ under
+distribution shift. Both calibrations use only past information and can therefore be evaluated with the
+same backtests as the raw forecasts.
+
+%% -- The package ---------------------------------------------------------------
+\section[The QBGVAR package]{The \pkg{QBGVAR} package} \label{sec:package}
+
+\input{section-package}
+
+%% -- Application ---------------------------------------------------------------
+\section{Application: Tail spillovers of a shock to US equity prices} \label{sec:application}
+
+<<child = 'section-application.Rnw'>>=
+@
+
+%% -- Performance ---------------------------------------------------------------
+\section{Computational performance} \label{sec:performance}
+
+<<child = 'section-performance.Rnw'>>=
+@
+
+%% -- Summary -------------------------------------------------------------------
+\section{Summary and discussion} \label{sec:summary}
+
+<<child = 'section-summary.Rnw'>>=
+@
+
+\section*{Computational details}
+
+The results in this paper were obtained using \proglang{R}~\Sexpr{paste(R.version$major, R.version$minor, sep = ".")}
+with \pkg{QBGVAR}~0.1.0, \pkg{BGVAR}~2.7.0 (for the timing comparisons), \pkg{Rcpp}~1.0.12,
+\pkg{RcppArmadillo}~0.12.8.1.0, \pkg{RcppParallel}~5.1.7 and \pkg{ggplot2}~3.4.4, on Ubuntu 24.04 with
+four cores of an Intel Xeon processor at 2.10\,GHz and 16\,GB of memory. \pkg{QBGVAR} is available from
+\url{https://github.com/McLean-Rob/QBGVAR} and has been submitted to the Comprehensive \proglang{R}
+Archive Network (CRAN). The replication scripts in the supplementary
+material (\code{00-data.R} to \code{05-figures.R}, and \code{06a} to \code{07} for the validation in Appendix~\ref{app:validation}) save every result used in the text, so that this
+document can be compiled without re-estimating the models. Run in sequence, they take roughly four
+hours on this machine, most of it in the out-of-sample evaluation and the single-thread timing
+benchmarks. The out-of-sample benchmark requires \pkg{QBGVAR}~0.1.0 or later, whose \fct{predict} method
+starts the forecast recursion from the last observation.
+
+\section*{Acknowledgments}
+
+\pkg{QBGVAR} is derived from \pkg{BGVAR} by Maximilian Boeck, Martin Feldkircher and Florian Huber,
+with contributions by Darjus Hosszejni, whose code for the mean model, the global stacking and the
+structural tools it reuses.
+
+\bibliography{qbgvar}
+
+\newpage
+\begin{appendix}
+<<child = 'section-validation.Rnw'>>=
+@
+\end{appendix}
+
+\end{document}

@@ -1,0 +1,601 @@
+
+<<app-load, include = FALSE>>=
+diag  <- res("diagnostics.rds")
+est   <- list(time = res("times.rds")); names(est$time) <- sub("\\.elapsed$", "", names(est$time))
+@
+
+In this section we go through a complete application: (1) loading and transforming the data,
+(2) estimating the model and checking its statistical properties, (3) validating it out of sample
+against the mean BGVAR, and (4) structural and distributional analysis. The question is how a large fall
+in US equity prices propagates to output growth around the world, and whether the answer differs
+between the tails and the center of the distribution. This complements the application in
+\citet{boeck2022}, which studies the same shock at the conditional mean. The complete code, including
+the parts not shown here, is in the replication material.
+
+\subsection{Data}
+
+We use \code{pesaranData}, the quarterly GVAR data set of \citet{mohaddes2020} that \pkg{BGVAR} uses
+in its application. It covers 28 countries, which account for about 90\% of world output, from 1979Q2 to
+2019Q4. The variables are real GDP ($y$), consumer price inflation ($\mathit{Dp}$), short- and long-term
+interest rates ($r$, $\mathit{lr}$), the real exchange rate against the US dollar ($\mathit{ep}$) and
+real equity prices ($\mathit{eq}$); not all variables are available for all countries. The countries are
+linked by the trade weights \code{W.8016}, averaged over 1980 to 2016. We follow the specification of
+\citet{dees2007}: the US model is treated as the dominant unit and includes foreign output and inflation
+but no foreign financial variables, and real exchange rates against the dollar are not used as weakly
+exogenous variables. In \pkg{QBGVAR}, as in \pkg{BGVAR}, this is done with a list of weight matrices,
+one for real and one for financial variables, the latter with a zero row for the US, and the
+\code{expert} options \code{variable.list} and \code{Wex.restr}. Without the first restriction the US
+equity equation loads on world equity returns with a coefficient close to one at every quantile, and the
+contemporaneous loop between US and foreign equity returns makes most fixed-quantile systems explosive.
+
+Fixed-quantile systems of data in levels are typically explosive, and quantile regression on trending
+data is hard to interpret, so we transform the data: output growth and inflation are annualized
+quarter-on-quarter rates in percent, interest rates enter as annualized changes in percentage points, and
+the exchange rate and equity prices as quarterly percentage changes. Interest rates are differenced
+because near unit-root series have quantile autoregressive coefficients above one in the upper tail
+\citep{koenker2006}, which makes the corresponding fixed-quantile systems explosive. In a first specification
+with rates in levels and all foreign variables in every country model, only 5.7\% of the posterior draws of the global system at
+$\tau = 0.75$, and none at $\tau = 0.90$ (median spectral radius 1.59), passed the stability check, against
+76\% at the median. \fct{qbgvar\_global} stops with an explanatory error in such cases rather than
+returning a handful of draws.
+%
+<<data, eval = FALSE>>=
+library("QBGVAR")
+data("pesaranData", package = "QBGVAR")
+to_growth <- function(x) {
+  x <- as.matrix(x)
+  d <- cbind(y  = 400 * diff(x[, "y"]),  Dp = 400 * x[-1, "Dp"],
+    r  = if ("r"  %in% colnames(x)) 400 * diff(x[, "r"]),
+    lr = if ("lr" %in% colnames(x)) 400 * diff(x[, "lr"]),
+    ep = if ("ep" %in% colnames(x)) 100 * diff(x[, "ep"]),
+    eq = if ("eq" %in% colnames(x)) 100 * diff(x[, "eq"]))
+  ts(d, start = c(1979, 3), frequency = 4)
+}
+growthData <- lapply(pesaranData, to_growth)
+W.fin <- W.8016; W.fin["US", ] <- 0
+Wlist <- list(real = W.8016, fin = W.fin)
+expert <- list(variable.list = list(real = c("y", "Dp", "ep"),
+  fin = c("r", "lr", "eq")), Wex.restr = "ep")
+@
+%
+The variables are ordered as above within each country. This ordering defines the recursive structure
+of the quantile models: equity returns, ordered last, can react contemporaneously to all domestic
+variables, while output growth reacts to the other domestic variables only with a lag.
+
+\subsection{Estimation and model diagnostics} \label{sec:diagnostics}
+
+We estimate the quantile models at five levels, $\tau \in \{0.10, 0.25, 0.50, 0.75, 0.90\}$, with one lag
+of the domestic and foreign variables, the horseshoe prior and convergence-based stopping with two
+chains. With 162 observations, levels outside $[0.10, 0.90]$ would leave fewer than ten observations in
+the tail; the distributional simulation extends the distribution beyond the grid
+(Section~\ref{sec:simulation}). The mean model uses the Normal-Gamma prior with stochastic volatility,
+the default of \pkg{BGVAR}, with 5{,}000 burn-in and 5{,}000 retained draws of which every fifth is
+stored.\footnote{The mean model can be estimated inside \fct{qbgvar} through \code{mean.args}. The
+replication script estimates it in a separate call after the quantile models so that the parallel
+workers do not inherit its memory.}
+%
+<<estimate, eval = FALSE>>=
+model <- qbgvar(Data = growthData, W = Wlist, plag = 1,
+  tau = c(0.10, 0.25, 0.50, 0.75, 0.90), prior = "HS", draws = "auto",
+  burnin = 2000, chains = 2, cores = 4, seed = 571, expert = expert,
+  mean.model = FALSE)
+model$mean <- bgvar(Data = growthData, W = Wlist, plag = 1, prior = "NG",
+  SV = TRUE, draws = 5000, burnin = 5000, thin = 5, expert = expert)
+model
+@
+<<estimate-print, echo = FALSE>>=
+cat(diag$print, sep = "\n")
+@
+%
+<<diag-numbers, include = FALSE>>=
+cv <- diag$conv
+est_min <- round(est$time[["quantile"]] / 60, 1)
+mean_min <- round(est$time[["mean"]] / 60, 1)
+@
+The \Sexpr{sum(cv$equations)} country-quantile-equation models were estimated in
+\Sexpr{est_min} minutes on four cores. Table~\ref{tab:conv} summarizes the convergence diagnostics
+returned in \code{model\$diagnostics}. Every equation reached $\widehat{R} \le 1.01$ and a bulk
+effective sample size of at least 400; the median equation needed \Sexpr{format(median(cv$draws_med), big.mark = ",")}
+draws per chain and the slowest \Sexpr{format(max(cv$draws_max), big.mark = ",")}, so convergence-based
+stopping concentrates the computation where it is needed. For the mean model, \fct{summary} reports the
+diagnostics of \pkg{BGVAR}: the Geweke statistic exceeds 1.96 for 12.5\% of the parameters, similar to
+the 11.6\% in \citet{boeck2022}, and the F test rejects the absence of first-order serial correlation at
+the 5\% level for 27\% of the equations.
+
+\begin{table}[t!]
+\centering
+<<conv-table, echo = FALSE, results = "asis">>=
+tab <- data.frame(tau = sprintf("%.2f", cv$tau), med = sprintf("%.3f", cv$rhat_med),
+  max = sprintf("%.3f", cv$rhat_max), essmin = sprintf("%.0f", cv$ess_min),
+  essmed = sprintf("%.0f", cv$ess_med), dmed = format(cv$draws_med, big.mark = ","),
+  dmax = format(cv$draws_max, big.mark = ","))
+cat("\\begin{tabular}{lrrrrrr}\n\\toprule\n",
+    "& \\multicolumn{2}{c}{$\\widehat{R}$} & \\multicolumn{2}{c}{Bulk ESS} & \\multicolumn{2}{c}{Draws per chain} \\\\\n",
+    "\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}\n",
+    "$\\tau$ & Median & Max & Min & Median & Median & Max \\\\\n\\midrule\n", sep = "")
+cat(apply(tab, 1, paste, collapse = " & "), sep = " \\\\\n"); cat(" \\\\\n\\bottomrule\n\\end{tabular}\n")
+@
+\caption{\label{tab:conv} Convergence of the quantile country models: rank-normalized split
+$\widehat{R}$, bulk effective sample size (ESS) and retained draws per chain across the 154 equations at
+each quantile level.}
+\end{table}
+
+\paragraph{Stability of the fixed-quantile systems.} \fct{qbgvar\_global} stacks the country models at
+each level and discards draws whose companion matrix has spectral radius above 1.05. Computing the
+radius without trimming shows a clear asymmetry:
+%
+<<radius, eval = FALSE>>=
+qbgvar_global(model, draws = 1000, eigen = FALSE)$global_info
+@
+<<radius-print, echo = FALSE>>=
+rad <- res("radius.rds")
+print(rad[, c("tau", "draws", "median_radius")], row.names = FALSE)
+@
+%
+The systems at $\tau = 0.10$, $0.25$ and $0.50$ are stable (median radius between 0.84 and 0.90), while
+those at $\tau = 0.75$ and $0.90$ are explosive. Holding every equation at its upper quantile combines
+the upper-tail persistence of inflation and of interest rate changes in several emerging economies with
+contemporaneous foreign loadings above one in the upper tail of some equity markets. The fixed-quantile
+system at an upper quantile describes a world in which every variable stays in its upper tail forever,
+which is not a data-generating process, so its explosiveness does not invalidate the model; the
+distributional simulation, in which quantile levels are drawn afresh in every period, remains
+well behaved. We therefore stack the stable levels only, which keeps 836, 996 and 1{,}000 of 1{,}000
+draws, and use the simulation for the upper part of the distribution:
+%
+<<stack, eval = FALSE>>=
+model <- qbgvar_global(model, draws = 1000, tau = c(0.10, 0.25, 0.50))
+@
+
+\paragraph{Quantile crossing.} Because the simulation does not rearrange quantiles, we check how often
+the fitted quantiles cross at the observed regressors, using the posterior means of the coefficients.
+For the median equation the fitted quantiles cross at \Sexpr{round(100 * median(diag$crossing$share), 1)}\%
+of the observations, and at most at \Sexpr{round(100 * max(diag$crossing$share), 1)}\% (the Turkish
+short rate). Crossing is thus rare and concentrated in interest rate equations, whose changes have
+many observations close to zero.
+
+\paragraph{Asymmetric Laplace and generalized Bayes posteriors.} We re-estimate the quantile models
+with \code{inference = "gb"}, which takes \Sexpr{round(est$time[["gb"]] / 60, 1)} minutes:
+%
+<<gb, eval = FALSE>>=
+model_gb <- qbgvar(Data = growthData, W = Wlist, plag = 1,
+  tau = c(0.10, 0.25, 0.50, 0.75, 0.90), inference = "gb", draws = "auto",
+  burnin = 2000, chains = 2, cores = 4, seed = 571, expert = expert,
+  mean.model = FALSE)
+@
+<<gb-numbers, include = FALSE>>=
+gr <- aggregate(ratio ~ tau, diag$gb_ratio, median)
+et <- aggregate(eta ~ tau, diag$eta, median)
+@
+The calibrated learning rates have a median of \Sexpr{round(median(diag$eta$eta), 2)} on the standardized
+data, larger in the tails (median \Sexpr{round(et$eta[et$tau == "q0.10"], 2)} at $\tau = 0.10$) than at the
+median (\Sexpr{round(et$eta[et$tau == "q0.50"], 2)}). The posterior standard deviations of the
+coefficients are, for the median equation, \Sexpr{round(median(gr$ratio), 1)} times those of the
+asymmetric Laplace posterior, with almost no variation across quantile levels. The asymmetric Laplace
+credible intervals are therefore far narrower than the robust sandwich supports, in line with the
+Monte Carlo evidence in \citet{yang2016}. The posterior means, in contrast, agree
+closely: across the 770 equations, the median correlation between the two vectors of posterior means is
+0.93, and the median absolute difference is 0.88 asymmetric Laplace posterior standard deviations, or
+roughly 0.3 generalized Bayes standard deviations. The choice of scheme therefore matters mainly for
+inference on individual coefficients and for the width of the credible bands of the structural responses.
+
+\subsection{Structural analysis} \label{sec:structural-app}
+
+\paragraph{Fixed-quantile impulse responses.} We shock the US equity equation with a fall in real equity
+prices of 10\% on impact (generalized impulse responses with \code{scale = -10}) and compare the mean model
+with the stable fixed-quantile systems:
+%
+<<irf, eval = FALSE>>=
+shock <- get_shockinfo("girf")
+shock$shock <- "US.eq"; shock$scale <- -10
+resp <- irf(model, n.ahead = 12, shockinfo = shock)
+plot(resp, responses = c("US.y", "DE.y", "GB.y", "JP.y", "KR.y", "CN.y"),
+  layout = "grid")
+@
+<<irf-numbers, include = FALSE>>=
+ir <- res("irf.rds")
+med <- subset(ir, stat == "Q50")
+g <- function(r, m, h) med$value[med$response == r & med$model == m & med$horizon == h]
+cum <- function(r, m) sum(med$value[med$response == r & med$model == m & med$horizon <= 4])
+@
+Figure~\ref{fig:irf} shows the responses of output growth in six economies. Three features stand out.
+First, the responses are much larger in the lower tail. In the mean model, US output growth falls by
+\Sexpr{sprintf("%.2f", -g("US.y", "mean", 1))} percentage points (annualized) one quarter after the shock;
+in the fixed-quantile system at $\tau = 0.10$ it falls by \Sexpr{sprintf("%.2f", -g("US.y", "q0.10", 1))}
+points, and German, Japanese and Korean growth fall by \Sexpr{sprintf("%.2f", -g("DE.y", "q0.10", 1))},
+\Sexpr{sprintf("%.2f", -g("JP.y", "q0.10", 1))} and \Sexpr{sprintf("%.2f", -g("KR.y", "q0.10", 1))} points,
+against \Sexpr{sprintf("%.2f", -g("DE.y", "mean", 1))}, \Sexpr{sprintf("%.2f", -g("JP.y", "mean", 1))} and
+\Sexpr{sprintf("%.2f", -g("KR.y", "mean", 1))} in the mean model. Second, the responses are more
+persistent in the lower tail: over the first year the cumulated fall of German growth is
+\Sexpr{sprintf("%.1f", -cum("DE.y", "q0.10"))} points at $\tau = 0.10$,
+\Sexpr{sprintf("%.1f", -cum("DE.y", "q0.25"))} at $\tau = 0.25$,
+\Sexpr{sprintf("%.1f", -cum("DE.y", "q0.50"))} at the median and
+\Sexpr{sprintf("%.1f", -cum("DE.y", "mean"))} in the mean model. Third, the posterior medians are ordered across quantile
+levels for most economies: the cumulated first-year response is largest at $\tau = 0.10$
+and smallest at the median for 24 of the 28 countries, and the response at $\tau = 0.10$ exceeds that of
+the mean model for 27 of them. Posterior probabilities qualify this (Appendix~\ref{app:validation}): the
+larger fall at $\tau = 0.10$ than in the mean model has probability of at least 0.90 for about two thirds
+of the countries, while the intermediate levels $\tau = 0.25$ and $0.50$ are not sharply separated.
+The mean model and the median system give similar responses, which is a useful check, since the two
+are estimated with different likelihoods and priors.
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=\textwidth]{figures/irf-grid.pdf}
+\caption{\label{fig:irf} Generalized impulse responses of output growth (annualized, percentage points)
+to a 10\% fall in US real equity prices: mean model and fixed-quantile systems at
+$\tau = 0.10, 0.25, 0.50$. Posterior medians with 68\% and 90\% credible bands of the asymmetric Laplace
+posterior, which a Monte Carlo study (Appendix~\ref{app:validation}) shows to be too narrow; the
+generalized Bayes bands are close to nominal from the fourth quarter on.}
+\end{figure}
+
+\paragraph{Connectedness.} The generalized variance decompositions of the mean model and the stable
+fixed-quantile systems at a horizon of eight quarters, aggregated to countries, give the spillover tables
+of \citet{diebold2014}:
+%
+<<gfevd, eval = FALSE>>=
+fe <- gfevd(model, n.ahead = 8)
+spill <- connectedness(fe, by = "country")
+plot_spillover(spill, model = "q0.10")
+@
+<<conn-table, echo = FALSE, results = "asis">>=
+cn <- res("connectedness.rds")
+sc <- cn$country$summary; sv <- cn$variable$summary
+mods <- c("mean", "q0.10", "q0.25", "q0.50")
+lab <- c(mean = "Mean model", q0.10 = "$\\tau = 0.10$", q0.25 = "$\\tau = 0.25$", q0.50 = "$\\tau = 0.50$")
+row <- function(m) {
+  z <- sc[sc$model == m, ]; us <- z[z$unit == "US", ]
+  top <- z[order(-z$NET), ][2, ]
+  c(lab[m], sprintf("%.1f", z$total[1]), sprintf("%.1f", sv$total[sv$model == m][1]),
+    sprintf("%.1f", us$TO), sprintf("%.1f", us$FROM), sprintf("%.1f", us$NET))
+}
+tab <- t(sapply(mods, row))
+cat("\\begin{table}[t!]\n\\centering\n\\begin{tabular}{lrrrrr}\n\\toprule\n",
+    "& \\multicolumn{2}{c}{Total connectedness} & \\multicolumn{3}{c}{United States} \\\\\n",
+    "\\cmidrule(lr){2-3}\\cmidrule(lr){4-6}\n",
+    "Model & Countries & Variables & TO & FROM & NET \\\\\n\\midrule\n", sep = "")
+cat(apply(tab, 1, paste, collapse = " & "), sep = " \\\\\n")
+cat(" \\\\\n\\bottomrule\n\\end{tabular}\n",
+    "\\caption{\\label{tab:conn} Connectedness at a horizon of eight quarters (percent): total connectedness ",
+    "between countries and between variables, and spillovers transmitted (TO), received (FROM) and net ",
+    "(NET) by the United States, for the mean model and the stable fixed-quantile systems.}\n\\end{table}\n", sep = "")
+@
+%
+Table~\ref{tab:conn} reports the results. Total connectedness between countries is
+\Sexpr{sprintf("%.0f", sc$total[sc$model == "mean"][1])}\% in the mean model and
+\Sexpr{sprintf("%.0f", sc$total[sc$model == "q0.50"][1])}\% in the median system, but
+\Sexpr{sprintf("%.0f", sc$total[sc$model == "q0.25"][1])}\% at $\tau = 0.25$ and
+\Sexpr{sprintf("%.0f", sc$total[sc$model == "q0.10"][1])}\% at $\tau = 0.10$. The international network
+is thus about twice as dense in the lower tail as on average (posterior probability of a higher total
+connectedness at $\tau = 0.10$ than in the mean model of essentially one, and of more than twice as high
+of \Sexpr{sprintf("%.2f", res("validation_structural.rds")$conn$q10_vs_mean[["p_twice"]])}), the
+multicountry counterpart of the finding of \citet{ando2022} for financial markets. The United States is the
+largest net transmitter in every model (posterior probability of at least
+\Sexpr{sprintf("%.2f", min(res("validation_structural.rds")$conn$us_top))}), and its net transmission at
+$\tau = 0.10$ is more than twice that of the mean model with probability
+\Sexpr{sprintf("%.2f", res("validation_structural.rds")$conn$usnet_q10_twice_mean)}. This
+is what the dominant-unit specification would lead one to expect, but the quantile systems show that the
+dominance is strongest in bad times.
+
+\paragraph{Dynamic connectedness.} Figure~\ref{fig:dyn} shows connectedness over time. The left panel
+uses the stochastic volatility of the mean model, without re-estimation; the right panel re-estimates the
+quantile models at $\tau = 0.10$ and $0.50$ on rolling windows of 80 quarters, moved by four quarters:
+%
+<<dyn, eval = FALSE>>=
+dyn_sv <- connectedness_dynamic(model, method = "sv", horizon = 8,
+  by = "country")
+dyn_q <- connectedness_dynamic(model, method = "rolling", horizon = 8,
+  by = "country", tau = c(0.10, 0.50), window = 80, step = 4,
+  draws = 500, burnin = 500, mean = FALSE)
+plot(dyn_q, type = "total")
+@
+<<dyn-numbers, include = FALSE>>=
+dy <- res("dynamic.rds")
+a <- unique(dy$sv$summary[, c("model", "date", "total")])
+b <- unique(dy$rolling$summary[, c("model", "date", "total")])
+a$date <- as.numeric(a$date); b$date <- as.numeric(b$date)
+b10 <- b[b$model == "q0.10", ]; b50 <- b[b$model == "q0.50", ]
+@
+In the mean model, connectedness moves between \Sexpr{sprintf("%.0f", min(a$total))}\% and
+\Sexpr{sprintf("%.0f", max(a$total))}\%, with its peak in \Sexpr{floor(a$date[which.max(a$total)])}. The
+rolling estimates show that the lower-tail network densified steadily: for windows ending in
+1999 total connectedness at $\tau = 0.10$ is \Sexpr{sprintf("%.0f", b10$total[1])}\%, close to the median
+system (\Sexpr{sprintf("%.0f", b50$total[1])}\%), while for windows that include the global financial
+crisis it rises above \Sexpr{sprintf("%.0f", floor(min(b10$total[b10$date >= 2009]) / 5) * 5)}\%, and
+the median system rises only to about \Sexpr{sprintf("%.0f", max(b50$total))}\%. Rolling-window
+decompositions of large systems are noisy and biased upward in short windows, so the levels should be
+read with care; the gap between the tail and the median, computed with the same windows, is the more
+robust finding.
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=0.49\textwidth]{figures/dyn-sv.pdf}
+\includegraphics[width=0.49\textwidth]{figures/dyn-rolling.pdf}
+\caption{\label{fig:dyn} Total connectedness between countries over time (percent, horizon of eight
+quarters). Left: mean model with stochastic volatility. Right: fixed-quantile systems at
+$\tau = 0.10$ and $0.50$ re-estimated on rolling windows of 80 quarters; dates are the ends of the windows.}
+\end{figure}
+
+\subsection{Distributional scenarios} \label{sec:scenario-app}
+
+The fixed-quantile responses describe propagation within one tail. To see how the shock moves the whole
+predictive distribution, we simulate a scenario in which US equity returns stay at their 5\% conditional
+quantile for four quarters, starting from the last observation (2019Q4), and compare it with the
+baseline:
+%
+<<sim, eval = FALSE>>=
+sim <- qsimulate(model, shock = "US.eq", theta = 0.05, type = "quantile",
+  periods = 0:3, n.ahead = 8, draws = 1000, paths = 50)
+dr <- distributional_response(sim, probs = c(0.05, 0.50, 0.95))
+plot(sim, response = "DE.y")
+@
+<<sim-table, echo = FALSE, results = "asis">>=
+dr <- res("scenario_summary.rds")
+vs <- c("US.y", "DE.y", "GB.y", "JP.y", "KR.y", "CN.y")
+nm <- c(US.y = "United States", DE.y = "Germany", GB.y = "United Kingdom", JP.y = "Japan",
+        KR.y = "Korea", CN.y = "China")
+e <- function(v, h, p) dr$effect[dr$response == v & dr$horizon == h & !is.na(dr$prob) & abs(dr$prob - p) < 1e-8]
+tab <- t(sapply(vs, function(v) c(nm[v], sapply(c(1, 4), function(h) sprintf("%.2f", c(e(v, h, 0.05), e(v, h, 0.50), e(v, h, 0.95)))))))
+cat("\\begin{table}[t!]\n\\centering\n\\begin{tabular}{lrrrrrr}\n\\toprule\n",
+    "& \\multicolumn{3}{c}{One quarter ahead} & \\multicolumn{3}{c}{Four quarters ahead} \\\\\n",
+    "\\cmidrule(lr){2-4}\\cmidrule(lr){5-7}\n",
+    "& 5\\% & 50\\% & 95\\% & 5\\% & 50\\% & 95\\% \\\\\n\\midrule\n", sep = "")
+cat(apply(tab, 1, paste, collapse = " & "), sep = " \\\\\n")
+cat(" \\\\\n\\bottomrule\n\\end{tabular}\n",
+    "\\caption{\\label{tab:scenario} Effect of the scenario (US equity returns at their 5\\% conditional ",
+    "quantile in 2020Q1--2020Q4) on the 5\\%, 50\\% and 95\\% quantiles of the predictive distribution of output ",
+    "growth (annualized, percentage points), scenario minus baseline, with common random numbers. ",
+    "1{,}000 posterior draws and 50 paths per draw.}\n\\end{table}\n", sep = "")
+@
+%
+Table~\ref{tab:scenario} reports the effects on three quantiles of output growth. The scenario shifts
+the left tail much more than the center and the right tail. Four quarters ahead, the 5\% quantile of
+German growth, its Growth-at-Risk, falls by \Sexpr{sprintf("%.1f", -e("DE.y", 4, 0.05))} percentage points,
+its median by \Sexpr{sprintf("%.1f", -e("DE.y", 4, 0.50))} and its 95\% quantile by only
+\Sexpr{sprintf("%.1f", -e("DE.y", 4, 0.95))}; for the United Kingdom the figures are
+\Sexpr{sprintf("%.1f", -e("GB.y", 4, 0.05))}, \Sexpr{sprintf("%.1f", -e("GB.y", 4, 0.50))} and
+\Sexpr{sprintf("%.1f", -e("GB.y", 4, 0.95))}. The equity scenario therefore mainly raises downside risk
+abroad, which a mean impulse response cannot show and which the fixed-quantile responses only suggest.
+The effects fade quickly once the scenario ends: eight quarters ahead they are small at all quantiles.
+
+Repeating the simulation for a grid of levels $\theta$ of the US equity equation and reading off a
+grid of quantiles $\tau$ of US output growth gives the quantile-on-quantile surface of
+Figure~\ref{fig:qq}:
+%
+<<qq, eval = FALSE>>=
+qq <- qq_surface(model, shock = "US.eq", response = "US.y",
+  theta = c(0.10, 0.25, 0.50, 0.75, 0.90),
+  tau = c(0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95), horizon = c(1, 4),
+  periods = 0:3, draws = 500, paths = 50)
+plot_qq_surface(qq, horizon = 4)
+@
+<<qq-numbers, include = FALSE>>=
+qq <- res("qq.rds"); S4 <- qq$surface[, , "4"]
+@
+Equity returns in their lower tail lower every quantile of US growth four quarters ahead (by
+\Sexpr{sprintf("%.2f", -max(S4["0.1", ]))} to \Sexpr{sprintf("%.2f", -min(S4["0.1", ]))} points for
+$\theta = 0.10$), with the largest effects on the lower quantiles, while equity returns in their upper
+tail raise the lower quantiles of growth by more than the upper ones
+(\Sexpr{sprintf("%.2f", S4["0.9", "0.1"])} at $\tau = 0.10$ against \Sexpr{sprintf("%.2f", S4["0.9", "0.95"])}
+at $\tau = 0.95$ for $\theta = 0.90$). Equity markets thus matter most for the left tail of growth in
+both directions, the pattern that \citet{adrian2019} document for financial conditions.
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=0.49\textwidth]{figures/sim-DEy.pdf}
+\includegraphics[width=0.49\textwidth]{figures/qq-h4.pdf}
+\caption{\label{fig:qq} Left: predictive distribution of German output growth, baseline and scenario
+(US equity returns at their 5\% conditional quantile for four quarters), median with 68\% and 90\%
+bands. Right: quantile-on-quantile surface, effect on the $\tau$-quantile of US output growth four quarters
+ahead of holding US equity returns at their $\theta$-quantile for four quarters.}
+\end{figure}
+
+\subsection{Predictive densities and growth-at-risk} \label{sec:densities-app}
+
+Function \fct{qforecast} simulates the predictive distribution from every origin of the sample with the
+coefficients of the full-sample posterior, and \fct{density_fit} fits the skew-$t$ distribution of
+Section~\ref{sec:densities} to the 5\%, 25\%, 75\% and 95\% quantiles of each predictive distribution and
+returns growth-at-risk, expected shortfall, the longrise and the relative entropies:
+%
+<<densities, eval = FALSE>>=
+fc <- qforecast(model, variables = c("US.y", "DE.y", "JP.y", "GB.y"),
+  horizons = c(1, 4), draws = 200, paths = 50)
+dens <- density_fit(fc, probs = c(0.05, 0.25, 0.75, 0.95), es.level = 0.05)
+plot_density3d(dens, variable = "US.y", horizon = 4)
+@
+<<densities-numbers, include = FALSE>>=
+dd <- res("densities.rds"); fc <- dd$fc; ft <- dd$dens$fit
+qU <- fc$quantiles["US.y", "4", , ]; qD <- fc$quantiles["DE.y", "4", , ]
+sdq <- function(q, p) sprintf("%.2f", sd(q[, p]))
+crq <- function(q, p) sprintf("%.2f", cor(q[, p], q[, "0.5"]))
+sU <- ft[ft$variable == "US.y" & ft$horizon == 4, ]
+cov90 <- sapply(fc$variables, function(v) sapply(c("1", "4"), function(h) {
+  q <- fc$quantiles[v, h, , ]; r <- fc$realized[v, h, ]; ok <- is.finite(r)
+  mean(r[ok] >= q[ok, "0.05"] & r[ok] <= q[ok, "0.95"]) }))
+tl <- res("tails.rds")
+tla <- aggregate(cbind(below10, above90, width90) ~ tails + draws + horizon, tl, mean)
+tget <- function(tails, draws, h, col) tla[tla$tails == tails & tla$draws == draws & tla$horizon == h, col]
+pc <- function(x) sprintf("%.1f", 100 * x)
+@
+Figure~\ref{fig:density} shows the fitted densities of US output growth four quarters ahead. The
+distribution is asymmetric in the way \citet{adrian2019} document for the United States: across origins
+the standard deviation of the 5\% quantile (growth-at-risk) is \Sexpr{sdq(qU, "0.05")} points, against
+\Sexpr{sdq(qU, "0.5")} for the median and \Sexpr{sdq(qU, "0.95")} for the 95\% quantile, and the 5\%
+quantile moves with the median (correlation \Sexpr{crq(qU, "0.05")}) while the 95\% quantile does not
+(\Sexpr{crq(qU, "0.95")}). The fitted skewness parameter is negative at every origin and more negative
+when the median is low (correlation of \Sexpr{sprintf("%.2f", cor(sU$shape, sU$median))} between the two),
+so that downside risk rises precisely when the central forecast deteriorates. The same pattern holds for
+Germany, where the standard deviations are \Sexpr{sdq(qD, "0.05")}, \Sexpr{sdq(qD, "0.5")} and
+\Sexpr{sdq(qD, "0.95")}. Block-bootstrap intervals in Appendix~\ref{app:validation} confirm both patterns. The
+asymmetry is not universal, however: for Japan it is the 95\% quantile that moves with the median.
+Because the full-sample posterior is used at every origin, these are in-sample
+statements about the shape of the predictive distribution; Section~\ref{sec:oos-app} evaluates genuine
+out-of-sample forecasts.
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=0.49\textwidth]{figures/density3d-US.pdf}
+\includegraphics[width=0.49\textwidth]{figures/density3d-DE.pdf}
+\caption{\label{fig:density} Skew-$t$ predictive densities of output growth four quarters ahead, fitted
+to the 5\%, 25\%, 75\% and 95\% quantiles of the simulated predictive distribution at each origin, with
+the realized values. Left: United States. Right: Germany.}
+\end{figure}
+
+\paragraph{Calibration and the tails of the simulated distribution.} The in-sample predictive
+distributions are too wide. The central 90\% bands contain between \Sexpr{pc(min(cov90))}\% and
+\Sexpr{pc(max(cov90))}\% of the realized values across the four variables and two horizons. Two sources
+can explain this: posterior uncertainty about the coefficients, which the simulation integrates over, and
+the exponential tails that extend each conditional quantile function below the lowest and above the highest
+estimated level (Section~\ref{sec:simulation}). Table~\ref{tab:tails} separates the two, using every
+fourth origin. Replacing the posterior draws by the posterior means narrows the 90\% band only slightly (from
+\Sexpr{sprintf("%.1f", tget("exponential", 200, 1, "width90"))} to
+\Sexpr{sprintf("%.1f", tget("exponential", 0, 1, "width90"))} points at $h = 1$). Clamping the quantile
+functions at the lowest and highest estimated levels instead narrows it to
+\Sexpr{sprintf("%.1f", tget("clamp", 200, 1, "width90"))} points and brings the shares of realizations
+below the 10\% and above the 90\% predictive quantiles to \Sexpr{pc(tget("clamp", 200, 1, "below10"))}\%
+and \Sexpr{pc(tget("clamp", 200, 1, "above90"))}\%, close to their nominal 10\%. The exponential tails
+are therefore the main source of over-dispersion here. In a system of 154
+variables simulated jointly, a heavy tail in one equation passes through the contemporaneous and lagged
+links to all the others. With only five estimated quantile levels, a fair share of the probability mass
+lies in these extrapolated regions. Users can choose \code{tails = "clamp"} in \fct{qsimulate} and
+\fct{qforecast}, estimate the country models on a finer grid of levels, or recalibrate the predictive
+quantiles with the conformal methods evaluated in the next section.
+
+<<tails-table, echo = FALSE, results = "asis">>=
+tt <- tla[order(tla$horizon, tla$tails != "exponential", -tla$draws), ]
+lab <- ifelse(tt$tails == "exponential" & tt$draws > 0, "Exponential tails, posterior draws",
+       ifelse(tt$tails == "exponential", "Exponential tails, posterior mean",
+              "Clamped tails, posterior draws"))
+cat("\\begin{table}[t!]\n\\centering\n\\begin{tabular}{llrrr}\n\\hline\n",
+    "$h$ & Simulation & Below 10\\% & Above 90\\% & Width of 90\\% band \\\\\n\\hline\n", sep = "")
+for (i in seq_len(nrow(tt)))
+  cat(tt$horizon[i], " & ", lab[i], " & ", pc(tt$below10[i]), " & ", pc(tt$above90[i]), " & ",
+      sprintf("%.2f", tt$width90[i]), " \\\\\n", sep = "")
+cat("\\hline\n\\end{tabular}\n\\caption{\\label{tab:tails} In-sample calibration of the simulated",
+    "predictive distributions: percentage of realizations below the 10\\% and above the 90\\% predictive",
+    "quantiles (nominal 10\\% each) and mean width of the central 90\\% band, averaged over US, German,",
+    "Japanese and UK output growth, every fourth origin.}\n\\end{table}\n")
+@
+
+\subsection{Out-of-sample evaluation} \label{sec:oos-app}
+
+Function \fct{qbgvar_oos} re-estimates the country quantile models on expanding windows and simulates
+the predictive distribution from every origin with the coefficients available at that origin. We use
+the 79 origins from 2000Q1 to 2019Q3, re-estimate every four quarters and evaluate the forecasts of
+output growth in the United States, Germany, the United Kingdom and Japan one and four quarters ahead.
+As a benchmark, the mean model (\fct{bgvar} with the NG prior and stochastic volatility, the specification
+of Section~\ref{sec:diagnostics}) is re-estimated at every origin and its predictive quantiles are
+taken at the same levels:
+%
+<<oos, eval = FALSE>>=
+oos <- qbgvar_oos(model, variables = c("US.y", "DE.y", "GB.y", "JP.y"),
+  horizons = c(1, 4), start = which(time(growthData$US) == 2000),
+  refit.every = 4, draws = 1000, burnin = 1000, paths = 20)
+ev <- evaluate_oos(oos, tau = oos$tau, calibration = c("none", "split", "aci"))
+@
+<<oos-numbers, include = FALSE>>=
+oe <- res("oos_eval.rds"); ev <- oe$ev; cmp <- oe$cmp
+hr <- aggregate(cbind(hit_rate, quantile_score) ~ model + calibration + horizon + tau, ev, mean)
+hget <- function(m, cl, h, t, col = "hit_rate") hr[hr$model == m & hr$calibration == cl &
+  hr$horizon == h & abs(hr$tau - t) < 1e-8, col]
+nrej <- function(m, cl) sum(ev$kupiec_p[ev$model == m & ev$calibration == cl] < 0.05)
+ntest <- function(m, cl) sum(ev$model == m & ev$calibration == cl)
+@
+Table~\ref{tab:oos} reports the hit rates, that is the share of realizations below each predictive
+quantile, averaged over the four variables. The raw quantile forecasts are shifted upwards: realized
+growth falls below the predictive median \Sexpr{pc(hget("QBGVAR", "none", 1, 0.5))}\% of the time one
+quarter ahead and \Sexpr{pc(hget("QBGVAR", "none", 4, 0.5))}\% four quarters ahead, and the Kupiec test
+rejects correct unconditional coverage at the 5\% level in \Sexpr{nrej("QBGVAR", "none")} of the
+\Sexpr{ntest("QBGVAR", "none")} cases. The shift reflects the lower average growth of the evaluation
+period relative to the estimation samples, which begin in 1979. The mean model shares the problem
+(\Sexpr{nrej("BGVAR", "none")} rejections out of \Sexpr{ntest("BGVAR", "none")}).
+Both conformal calibrations of Section~\ref{sec:densities} remove the bias. With split conformal
+calibration the hit rates lie within
+\Sexpr{sprintf("%.1f", 100 * max(abs(hr$hit_rate[hr$model == "QBGVAR" & hr$calibration == "split"] - hr$tau[hr$model == "QBGVAR" & hr$calibration == "split"])))}
+percentage points of their nominal levels, and the Kupiec test rejects in
+\Sexpr{nrej("QBGVAR", "split")} cases (\Sexpr{nrej("QBGVAR", "aci")} for adaptive conformal inference).
+Calibration corrects the level of the forecasts but not their dynamics: the dynamic quantile test of
+\citet{engle2004} still rejects in several cases, for QBGVAR as for BGVAR (Appendix~\ref{app:validation}).
+Calibration improves the quantile scores at the median and upper quantiles. It worsens them at the
+10\% quantile four quarters ahead (\Sexpr{sprintf("%.3f", hget("QBGVAR", "none", 4, 0.1, "quantile_score"))}
+raw against \Sexpr{sprintf("%.3f", hget("QBGVAR", "split", 4, 0.1, "quantile_score"))} calibrated):
+a correct hit rate does not guarantee a sharper lower tail.
+
+<<oos-table, echo = FALSE, results = "asis">>=
+tl <- c(0.1, 0.25, 0.5, 0.75, 0.9)
+cat("\\begin{table}[t!]\n\\centering\n\\begin{tabular}{llrrrrr}\n\\hline\n",
+    "& & \\multicolumn{5}{c}{$\\tau$} \\\\\n",
+    "$h$ & Forecasts & ", paste(sprintf("%.2f", tl), collapse = " & "), " \\\\\n\\hline\n", sep = "")
+rows <- list(c("QBGVAR", "none", "QBGVAR, raw"), c("QBGVAR", "split", "QBGVAR, split conformal"),
+             c("QBGVAR", "aci", "QBGVAR, adaptive conformal"), c("BGVAR", "none", "BGVAR, raw"),
+             c("BGVAR", "split", "BGVAR, split conformal"))
+for (h in c(1, 4)) {
+  for (r in rows) cat(h, " & ", r[3], " & ",
+    paste(sapply(tl, function(t) pc(hget(r[1], r[2], h, t))), collapse = " & "), " \\\\\n", sep = "")
+  if (h == 1) cat("\\hline\n")
+}
+cat("\\hline\n\\end{tabular}\n\\caption{\\label{tab:oos} Out-of-sample hit rates (percentage of",
+    "realizations below the predictive $\\tau$-quantile), averaged over US, German, UK and Japanese output",
+    "growth, 79 origins from 2000Q1 to 2019Q3.}\n\\end{table}\n")
+@
+
+<<oos-compare, include = FALSE>>=
+cc <- aggregate(cbind(ratio, better = dm < 0, sig = p.value < 0.10) ~ calibration + tau, cmp, mean)
+cget <- function(cl, t, col) cc[cc$calibration == cl & abs(cc$tau - t) < 1e-8, col]
+ncase <- function(cl, t, f) sum(f(cmp[cmp$calibration == cl & abs(cmp$tau - t) < 1e-8, ]))
+@
+Function \fct{qs_compare} tests equal predictive accuracy in terms of the quantile score with the
+\citet{diebold1995} statistic and the small-sample correction of \citet{harvey1997}. Before
+calibration, the mean model is more accurate in the upper quantiles: the ratio of QBGVAR to BGVAR quantile
+scores averages \Sexpr{sprintf("%.3f", cget("none", 0.9, "ratio"))} at $\tau = 0.90$, and the difference
+is significant at the 10\% level in \Sexpr{ncase("none", 0.9, function(d) d$p.value < 0.10 & d$dm > 0)}
+of the 8 variable-horizon pairs. This disadvantage disappears once both sets of forecasts are
+calibrated (ratio \Sexpr{sprintf("%.3f", cget("split", 0.9, "ratio"))}, no significant difference). In the
+lower tail the ranking is reversed. After calibration, QBGVAR has the lower quantile score at $\tau = 0.10$
+in \Sexpr{ncase("split", 0.1, function(d) d$dm < 0)} of the 8 pairs (average ratio
+\Sexpr{sprintf("%.3f", cget("split", 0.1, "ratio"))}) and at $\tau = 0.25$ in
+\Sexpr{ncase("split", 0.25, function(d) d$dm < 0)} (ratio \Sexpr{sprintf("%.3f", cget("split", 0.25, "ratio"))}).
+At the median the two models are indistinguishable (\Sexpr{sprintf("%.3f", cget("split", 0.5, "ratio"))}).
+None of these lower-tail differences is statistically significant: averaging the loss differentials
+over the four variables, the Diebold--Mariano $p$-values at $\tau = 0.10$ are
+\Sexpr{sprintf("%.2f", res("validation_oos.rds")$pooled$p[with(res("validation_oos.rds")$pooled, horizon == 1 & abs(tau - 0.1) < 1e-8 & calibration == "split")])}
+and \Sexpr{sprintf("%.2f", res("validation_oos.rds")$pooled$p[with(res("validation_oos.rds")$pooled, horizon == 4 & abs(tau - 0.1) < 1e-8 & calibration == "split")])}
+one and four quarters ahead, and the conditional test of \citet{giacomini2006} gives the same conclusion
+(Appendix~\ref{app:validation}). With 79 origins in a single evaluation period, the out-of-sample
+evidence therefore does not separate the two models in the lower tail; it shows that the quantile model
+is not worse there, while the Gaussian mean model with stochastic volatility is better in the upper tail
+before calibration. Establishing a lower-tail advantage would require a longer evaluation sample or
+pooling across more variables.
+
+\paragraph{Direct quantile projections.} The forecasts above iterate the global system forward. The
+development version of the package also offers direct projections, the direct growth-at-risk regressions of
+\citet{adrian2019} with the information set of the GVAR: for each variable, horizon $h$ and level $\tau$, a
+Bayesian quantile regression of $y_{i,t+h}$ on the domestic and foreign (star) variables of country $i$ at
+$t$, with the sampler and prior of the country models. They need neither simulation nor a stable global
+system, and return an object that \fct{evaluate\_oos} and \fct{qs\_compare} accept:
+%
+<<direct, eval = FALSE>>=
+dp <- qbgvar_direct(model, variables = c("US.y", "DE.y", "GB.y", "JP.y"),
+  horizons = c(1, 4), start = which(time(growthData$US) == 2000),
+  refit.every = 4, draws = 1000, burnin = 1000)
+@
+<<direct-numbers, include = FALSE>>=
+vdir <- res("validation_oos_direct.rds")$pooled
+dget <- function(h, t, cl, col = "p") vdir[vdir$horizon == h & abs(vdir$tau - t) < 1e-8 & vdir$calibration == cl, col]
+dd <- res("oos_direct.rds")$oos; bgq <- res("oos_bgvar.rds")
+tick <- function(y, q, t) (y - q) * (t - (y < q))
+dratio <- function(h, t) { j <- match(h, dd$horizons); k <- match(t, dd$tau)
+  sc <- function(Q) mean(sapply(dd$variables, function(v) { y <- dd$realized[v, j, ]
+    mean(tick(y, QBGVAR::conformal_quantiles(y, Q[v, j, , k], t, "split", h = h), t), na.rm = TRUE) }))
+  sc(dd$quantiles) / sc(bgq) }
+@
+Four quarters ahead, after split conformal calibration, the direct projections have quantile scores
+\Sexpr{sprintf("%.0f", 100 * (1 - dratio(4, 0.1)))}\% lower than BGVAR at $\tau = 0.10$ and
+\Sexpr{sprintf("%.0f", 100 * (1 - dratio(4, 0.25)))}\% lower at $\tau = 0.25$, but with four variables
+the differences are not significant (pooled Diebold--Mariano $p = \Sexpr{sprintf("%.2f", dget(4, 0.1, "split"))}$
+and $\Sexpr{sprintf("%.2f", dget(4, 0.25, "split"))}$), and BGVAR is more accurate at $\tau = 0.90$
+($p = \Sexpr{sprintf("%.2f", dget(4, 0.9, "split"))}$). Pooling all 28 economies gives the test more power:
+in the companion paper \citep{mclean2026}, the direct projections are then significantly more accurate
+four quarters ahead than BGVAR, BGVAR with stochastic volatility and direct quantile regressions without
+shrinkage, while for the four largest economies alone the gain over stochastic volatility is not
+significant.
+
