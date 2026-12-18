@@ -72,7 +72,7 @@
 #' @param verbose If set to \code{FALSE} it suppresses printing messages to the console.
 #' @details We provide three priors, the Minnesota labeled \code{MN}, the Stochastic Search Variable Selection prior labeled \code{SSVS} and the Normal-Gamma prior labeled \code{NG}. The first one has been implemented for global VARs in Feldkircher and Huber (2016) and the second one in Crespo Cuaresma et al. (2016), while the last one has been introduced to VAR modeling in Huber and Feldkircher (2019).
 #'  Please consult these references for more details on the specification. In the following we will briefly explain the difference between the three priors. The Minnesota prior pushes the variables in the country-specific VAR towards their unconditional stationary mean, or toward a situation where there is at least one unit root present. The SSVS prior is a form of a 'spike' and 'slab' prior. Variable selection is based on the probability of assigning the corresponding regression coefficient to the 'slab' component. If a regression coefficient is non informative, the 'spike' component pushes the associated posterior estimate more strongly towards zero. Otherwise, the slab component resembles a non-informative prior that has little impact on the posterior. Following George et. al. (2008) we set the prior variances for the normal distribution in a semi-automatic fashion. This implies scaling the mixture normal with the OLS standard errors of the coefficients for the full model. The NG prior is a form of global-local shrinkage prior. Hence, the local component shrinks each coefficient towards zero if there is no information for the associated dependent variable. Otherwise, the prior exerts a fat-tail structure such that deviations from zero are possible. The global component is present for each lag, thus capturing the idea that higher lags should be shrunk more aggressively towards zero.
-#' @author Maximilian Boeck, Martin Feldkircher, Florian Huber
+#' @author Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck, Martin Feldkircher and Florian Huber.
 #' @return Returns a list of class \code{bgvar} with the following elements: \describe{
 #' \item{\code{args}}{ is a list object that contains the arguments submitted to function \code{bgvar}.}
 #' \item{\code{xglobal}}{ is a matrix object of dimension T times N (T # of observations, K # of variables in the system).}
@@ -691,7 +691,7 @@ print.bgvar<-function(x, ...){
 #' \code{\link{bgvar}} to estimate a \code{bgvar} object.
 #' \code{\link{avg.pair.cc}} to compute average pairwise cross-country correlation of cross-country residuals separately.
 #' \code{\link{resid.corr.test}} to compute F-test on first-order autocorrelation of cross-country residuals separately.
-#' @author Maximilian Boeck
+#' @author Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck.
 #' @examples
 #' \donttest{
 #' data(testdata)
@@ -787,7 +787,7 @@ print.bgvar.summary <- function(x, ...){
 #' \item{\code{country}}{ A (T-p) times K times draws/thin array containing the residuals of the country models.}
 #' \item{\code{Data}}{ A (T-p) times K matrix containing the data of the model.}
 #' }
-#' @author Maximilian Boeck, Martin Feldkircher
+#' @author Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck and Martin Feldkircher.
 #' @seealso \code{\link{bgvar}} for estimation of a \code{bgvar} object.
 #' @importFrom stats resid
 #' @examples
@@ -1049,7 +1049,7 @@ logLik.bgvar<-function(object, ..., quantile=.50){
 #' @param ... Additional arguments.
 #' @return Returns a numeric value with the corresponding DIC.
 #' @seealso \code{\link{bgvar}} for estimation of a \code{bgvar} object.
-#' @author Maximilian Boeck
+#' @author Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck.
 #' @export
 #' @examples
 #' \donttest{

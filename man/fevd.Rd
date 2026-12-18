@@ -60,5 +60,5 @@ fevd.us.mp=fevd(irf.sign.us.mp,var.slct=c("US.Dp","EA.y"))
 \code{\link{bgvar}}, \code{\link{irf}}
 }
 \author{
-Maximilian Boeck, Martin Feldkircher, Florian Huber
+Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck, Martin Feldkircher and Florian Huber.
 }

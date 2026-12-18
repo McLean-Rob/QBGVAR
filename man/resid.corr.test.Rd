@@ -48,5 +48,5 @@ Smith, L. V. and A. Galesi (2014) \emph{GVAR Toolbox 2.0 User Guide}, available 
 \code{\link{bgvar}} for estimation of a \code{bgvar} object.
 }
 \author{
-Martin Feldkircher
+Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Martin Feldkircher.
 }
