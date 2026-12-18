@@ -5,14 +5,14 @@ Version: 0.1.0.9000
 Authors@R: c(person("Robert", "McLean", role = c("aut", "cre"),
                     email = "rmclean.econ@gmail.com",
                     comment = c(ORCID = "0000-0003-1575-2080")),
-             person("Maximilian", "Boeck", role = c("aut", "cph"),
-                    comment = c(ORCID = "0000-0001-6024-8305", "author of BGVAR, from which this package is derived")),
-             person("Martin", "Feldkircher", role = c("aut", "cph"),
-                    comment = c(ORCID = "0000-0002-5511-9215", "author of BGVAR")),
-             person("Florian", "Huber", role = c("aut", "cph"),
-                    comment = c(ORCID = "0000-0002-2896-7921", "author of BGVAR")),
+             person("Maximilian", "Boeck", role = c("ctb", "cph"),
+                    comment = c(ORCID = "0000-0001-6024-8305", "author of BGVAR, on which this package is based")),
+             person("Martin", "Feldkircher", role = c("ctb", "cph"),
+                    comment = c(ORCID = "0000-0002-5511-9215", "author of BGVAR, on which this package is based")),
+             person("Florian", "Huber", role = c("ctb", "cph"),
+                    comment = c(ORCID = "0000-0002-2896-7921", "author of BGVAR, on which this package is based")),
              person("Darjus", "Hosszejni", role = c("ctb", "cph"),
-                    comment = c(ORCID = "0000-0002-3803-691X", "contributor to BGVAR")))
+                    comment = c(ORCID = "0000-0002-3803-691X", "contributor to BGVAR, on which this package is based")))
 Description: Estimation of Bayesian Global Vector Autoregressions at the mean
     and at the quantiles of the conditional distribution, for multicountry
     Growth-at-Risk, Inflation-at-Risk and Investment-at-Risk analysis.

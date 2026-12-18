@@ -77,5 +77,5 @@ Jarocinski, M. (2010) \emph{Conditional forecasts and uncertainty about forecast
 Waggoner, D., F. and T. Zha (1999) \emph{Conditional Forecasts in Dynamic Multivariate Models.} Review of Economics and Statistics, Vol. 81(4), pp. 639-561.
 }
 \author{
-Maximilian Boeck, Martin Feldkircher, Florian Huber
+Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck, Martin Feldkircher and Florian Huber.
 }

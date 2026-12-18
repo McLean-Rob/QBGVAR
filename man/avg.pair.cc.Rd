@@ -46,5 +46,5 @@ Dees, S., Di Mauro F., Pesaran, M. H. and Smith, L. V. (2007) \emph{Exploring th
 \code{\link{residuals}} for calculating the residuals from a \code{bgvar} object and creating a \code{bgvar.res} object.
 }
 \author{
-Martin Feldkircher
+Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Martin Feldkircher.
 }

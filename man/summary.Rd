@@ -32,5 +32,5 @@ summary(model)
 \code{\link{resid.corr.test}} to compute F-test on first-order autocorrelation of cross-country residuals separately.
 }
 \author{
-Maximilian Boeck
+Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck.
 }

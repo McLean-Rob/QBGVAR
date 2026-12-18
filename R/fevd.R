@@ -16,7 +16,7 @@
 #' \item{\code{FEVD}}{  an array of size (K times horizon times N), where K are all variables in the system, horizon is the specified impulse response horizon and N is the size of the decomposed structural variables (if \code{var.slct=NULL} then K=N).}
 #' \item{\code{xglobal}}{ used data of the model.}
 #' }
-#' @author Maximilian Boeck, Martin Feldkircher, Florian Huber
+#' @author Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck, Martin Feldkircher and Florian Huber.
 #' @seealso \code{\link{bgvar}}, \code{\link{irf}}
 #' @examples
 #' \donttest{
@@ -190,7 +190,7 @@ fevd.bgvar.irf <- function(x, rotation.matrix=NULL, var.slct=NULL, verbose=TRUE)
 #' \item{\code{GFEVD}}{ a three or four-dimensional array, with the first dimension referring to the K time series that are decomposed into contributions of K time series (second dimension) for \code{n.ahead} forecast horizons. In case \code{running=TRUE} only the posterior mean else also its 16\% and 84\% credible intervals is contained in the fourth dimension.}
 #' \item{\code{xglobal}}{ used data of the model.}
 #' }
-#' @author Maximilian Boeck, Martin Feldkircher
+#' @author Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck and Martin Feldkircher.
 #' @references 
 #' Lanne, M. and H. Nyberg (2016) \emph{Generalized Forecast Error Variance Decomposition for Linear and Nonlinear Multivariate Models.} Oxford Bulletin of Economics and Statistics, Vol. 78(4), pp. 595-603.
 #' @seealso \code{\link{bgvar}}.

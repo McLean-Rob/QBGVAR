@@ -39,7 +39,7 @@
 #' \item{\code{IRF_store}}{ Four-dimensional array (K times n.ahead times number of shock times draws) which stores the whole posterior distribution. Exists only if \code{save.store=TRUE}.}
 #' \item{\code{R_store}}{ Three-dimensional array (K times K times draws) which stores all rotation matrices. Exists only if \code{save.store=TRUE}.}
 #' }
-#' @author Maximilian Boeck, Martin Feldkircher, Florian Huber
+#' @author Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck, Martin Feldkircher and Florian Huber.
 #' @references 
 #' Arias, J.E., Rubio-Ramirez, J.F, and D.F. Waggoner (2018) \emph{Inference Based on SVARs Identified with Sign and Zero Restrictions: Theory and Applications.} Econometrica Vol. 86(2), pp. 685-720.
 #' 

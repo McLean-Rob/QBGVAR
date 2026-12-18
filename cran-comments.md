@@ -1,7 +1,12 @@
 ## Submission
 
-This is a new submission. QBGVAR extends BGVAR 2.7.0 (GPL-3, by Boeck, Feldkircher and Huber), whose
-authors are listed as authors and copyright holders in DESCRIPTION.
+This is a new submission. QBGVAR extends BGVAR 2.7.0 (GPL-3, by Boeck, Feldkircher and Huber).
+
+Change since the first upload of 0.1.0: the authors of BGVAR were listed there with role "aut". They
+have not taken part in writing QBGVAR, so they are now listed as contributors and copyright holders
+("ctb", "cph") of the code taken from BGVAR, and Robert McLean is the only author. inst/CITATION cites
+QBGVAR with its author only and asks users to cite the BGVAR article (Boeck, Feldkircher and Huber,
+2022, JSS) separately. The copyright and licence notices of the BGVAR code are unchanged.
 
 ## Test environments
 

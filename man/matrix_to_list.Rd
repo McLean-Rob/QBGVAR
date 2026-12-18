@@ -28,5 +28,5 @@ names(l)
 \code{\link{bgvar}} for estimation of a \code{bgvar} object.
 }
 \author{
-Maximilian Boeck
+Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck.
 }

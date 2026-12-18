@@ -39,5 +39,5 @@ Geweke, J. (1992) Evaluating the accuracy of sampling-based approaches to calcul
 \code{\link{bgvar}} for estimation of a \code{bgvar} object.
 }
 \author{
-Martin Feldkircher
+Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Martin Feldkircher.
 }

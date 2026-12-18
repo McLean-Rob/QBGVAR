@@ -35,5 +35,5 @@ Spiegelhalter, D. J. and Best, N. G., Carlin, B. P. and Linde, A. (2002) \emph{B
 \code{\link{bgvar}} for estimation of a \code{bgvar} object.
 }
 \author{
-Maximilian Boeck
+Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck.
 }

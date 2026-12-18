@@ -1,11 +1,14 @@
 #' @name QBGVAR-package
 #' @title QBGVAR: Quantile Bayesian Global Vector Autoregressions
 #' @description Estimation of Bayesian Global Vector Autoregressions at the mean and at the quantiles of the conditional distribution.
-#' @details The mean model, data handling and structural analysis tools are derived from the \code{BGVAR} package
-#' (Boeck, Feldkircher and Huber, 2022, Journal of Statistical Software 104(9), \doi{10.18637/jss.v104.i09}),
-#' distributed under the GNU General Public License version 3. The original authors are credited as authors and
-#' copyright holders of this package.
-#' @author Robert McLean; Maximilian Boeck, Martin Feldkircher, Florian Huber (authors of BGVAR); Darjus Hosszejni (contributor to BGVAR).
+#' @details \code{QBGVAR} is written and maintained by Robert McLean. The mean model, data handling and
+#' structural analysis tools are based on code from the \code{BGVAR} package by Maximilian Boeck, Martin
+#' Feldkircher and Florian Huber, with contributions by Darjus Hosszejni (Boeck, Feldkircher and Huber, 2022,
+#' Journal of Statistical Software 104(9), \doi{10.18637/jss.v104.i09}), distributed under the GNU General
+#' Public License version 3. They are listed as contributors and copyright holders of that code; they are not
+#' authors of \code{QBGVAR}. Please cite \code{QBGVAR} and, separately, \code{BGVAR} (see
+#' \code{citation("QBGVAR")}).
+#' @author Robert McLean \email{rmclean.econ@@gmail.com}
 #' @importFrom utils data
 #' @seealso 
 #' \code{\link{bgvar}} for estimating a Bayesian GVAR.

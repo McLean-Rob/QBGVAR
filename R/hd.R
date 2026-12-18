@@ -18,7 +18,7 @@
 #' \item{\code{struc.shcok}}{ contains the structural shock.}
 #' \item{\code{x}}{ is a matrix object that contains the original time series, which is of dimension K times (T-plag).}
 #' }
-#' @author Maximilian Boeck, Martin Feldkircher, Florian Huber
+#' @author Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck, Martin Feldkircher and Florian Huber.
 #' @seealso \code{\link{bgvar}} and \code{\link{irf}}.
 #' @examples
 #' \donttest{

@@ -50,5 +50,5 @@ Fry, R. and A. Pagan (2011) \emph{Sign restrictions in Structural Vector Autoreg
 \code{\link{bgvar}} and \code{\link{irf}}.
 }
 \author{
-Maximilian Boeck, Martin Feldkircher, Florian Huber
+Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck, Martin Feldkircher and Florian Huber.
 }

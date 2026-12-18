@@ -106,5 +106,5 @@ Pesaran, H.M. and Y. Shin (1998) \emph{Generalized impulse response analysis in 
 \code{\link{bgvar}}, \code{\link{get_shockinfo}}, \code{\link{add_shockinfo}}
 }
 \author{
-Maximilian Boeck, Martin Feldkircher, Florian Huber
+Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck, Martin Feldkircher and Florian Huber.
 }
