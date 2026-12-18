@@ -13,7 +13,7 @@
 #' \item{\code{data.res}}{ is a summary object showing the number and percentage of correlations <0.1, between 0.1-0.2, 0.2-0.5 and <0.5 per variable of the data.}
 #' \item{\code{res.res}}{ is a summary object showing the number and percentage of correlations <0.1, between 0.1-0.2, 0.2-0.5 and <0.5 per variable of the country models' residuals. This is also what is used by \code{print.bgvar}.}
 #' \item{\code{res.resG}}{ is a summary object showing the number and percentage of correlations <0.1, between 0.1-0.2, 0.2-0.5 and <0.5 per variable of the global models' residuals. Only available when \code{avg.pair.cc} has been applied to a \code{bgvar. res} object from \code{residuals}.}
-#' @author Martin Feldkircher
+#' @author Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Martin Feldkircher.
 #' @references 
 #' Dees, S., Di Mauro F., Pesaran, M. H. and Smith, L. V. (2007) \emph{Exploring the international linkages of the euro area: A global VAR analysis.} Journal of Applied Econometrics, Vol. 22, pp. 1-38.
 #' @seealso 
@@ -146,7 +146,7 @@ avg.pair.cc=function(object, digits=3){
 #' @seealso 
 #' \code{\link[coda]{geweke.diag}} in the \code{coda} package.
 #' \code{\link{bgvar}} for estimation of a \code{bgvar} object.
-#' @author Martin Feldkircher
+#' @author Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Martin Feldkircher.
 #' @examples
 #' \donttest{
 #' library(QBGVAR)
@@ -207,7 +207,7 @@ print.bgvar.CD <- function(x, ...){
 #' \item{\code{p.res}}{ contains a table which summarizes the output.}
 #' \item{\code{pL}}{ contains a list of length \code{N} with the associated p-values for each variable in each country.}
 #' }
-#' @author Martin Feldkircher
+#' @author Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Martin Feldkircher.
 #' @seealso \code{\link{bgvar}} for estimation of a \code{bgvar} object.
 #' @references 
 #' Godfrey, L.G. (1978a) \emph{Testing Against General Autoregressive and Moving Average Error Models When the Regressors Include Lagged Dependent Variables.} Econometrica, 46, pp. 1293-1302.
@@ -312,7 +312,7 @@ resid.corr.test=function(obj, lag.cor=1, alpha=0.95, dig1=5, dig2=3){
 #' @details Note the naming convention. Columns should indicate entity and variable name, separated by a dot, e.g. \code{US.y}.
 #' @param datamat A matrix of size T times K, where T are time periods and K total amount of variables.
 #' @return returns a list of length \code{N} (number of entities).
-#' @author Maximilian Boeck
+#' @author Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck.
 #' @seealso \code{\link{bgvar}} for estimation of a \code{bgvar} object.
 #' @importFrom stats time
 matrix_to_list <- function(datamat){
@@ -347,7 +347,7 @@ matrix_to_list <- function(datamat){
 #' @details Note the naming convention. Columns should indicate entity and variable name, separated by a dot, e.g. \code{US.y}.
 #' @param datalist A list of length \code{N} which contains each a matrix of size T times k, where T are time periods and k variables per entity.
 #' @return Returns a matrix of size T times K (number of time periods times number of total variables).
-#' @author Maximilian Boeck
+#' @author Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck.
 #' @seealso \code{\link{bgvar}} for estimation of a \code{bgvar} object.
 #' @importFrom stats time
 list_to_matrix <- function(datalist){
@@ -391,7 +391,7 @@ list_to_matrix <- function(datalist){
 #' @param skipsheet If one or more sheets should be skipped for reading, this can be provided with this argument. Either a vector of numeric indices or a vector of strings.
 #' @param ... Additional arguments.
 #' @return Returns a list of length \code{N} which contains each a matrix of size T times k, where T are time periods and k variables per entity.
-#' @author Maximilian Boeck
+#' @author Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck.
 #' @seealso \code{\link{bgvar}} for estimation of a \code{bgvar} object.
 #' @importFrom readxl excel_sheets excel_format read_xls read_xlsx
 #' @importFrom xts xts

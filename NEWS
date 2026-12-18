@@ -1,3 +1,6 @@
+QBGVAR 0.1.2
+- Help pages: the package page (?QBGVAR) names Robert McLean as the only author; it no longer says that the authors of BGVAR are authors of this package (0.1.1 corrected DESCRIPTION and CITATION but not this page). The help pages of functions taken from BGVAR read "Robert McLean (QBGVAR). Original code from the BGVAR package by ..." instead of naming the BGVAR authors as their authors. README says the same. No code changes.
+
 QBGVAR 0.1.1
 - DESCRIPTION: the authors of BGVAR, on which QBGVAR is based, are listed as contributors and copyright holders ("ctb", "cph") of the code taken from BGVAR, not as authors of QBGVAR; Robert McLean is the only author. The package citation names its author only and asks users to cite BGVAR (Boeck, Feldkircher and Huber, 2022) separately. ORCID of the maintainer.
 

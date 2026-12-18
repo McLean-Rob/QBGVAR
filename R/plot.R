@@ -7,7 +7,7 @@
 #' @param global If \code{TRUE} global fitted values are plotted, otherwise country fitted values.
 #' @param quantiles Numeric vector with posterior quantiles. Default is set to plot median along with 68\%/80\% confidence intervals.
 #' @return No return value.
-#' @author Maximilian Boeck, Martin Feldkircher
+#' @author Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck and Martin Feldkircher.
 #' @export
 #' @examples
 #' \donttest{

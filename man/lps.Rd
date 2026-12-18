@@ -29,5 +29,5 @@ lps <- lps(fcast)
 }
 }
 \author{
-Maximilian Boeck, Martin Feldkircher
+Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck and Martin Feldkircher.
 }

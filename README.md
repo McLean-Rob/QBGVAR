@@ -149,8 +149,11 @@ Building from source needs a C++ toolchain: Rtools on Windows, Xcode command lin
 
 ## Credit and licence
 
+QBGVAR is written and maintained by Robert McLean, its only author.
 QBGVAR is derived from [BGVAR](https://github.com/mboeck11/BGVAR) by Maximilian Boeck,
 Martin Feldkircher and Florian Huber, with contributions by Darjus Hosszejni:
 Boeck, M., Feldkircher, M. and Huber, F. (2022), "BGVAR: Bayesian Global Vector
 Autoregressions with Shrinkage Priors in R", *Journal of Statistical Software*, 104(9),
-doi:10.18637/jss.v104.i09. Like BGVAR, QBGVAR is distributed under the GPL-3.
+doi:10.18637/jss.v104.i09. The authors of BGVAR are credited in DESCRIPTION as
+contributors and copyright holders of the code taken from BGVAR; they are not authors of
+QBGVAR. Like BGVAR, QBGVAR is distributed under the GPL-3.

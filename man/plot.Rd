@@ -85,5 +85,5 @@ plot(fevd.us, resp="US.stir", k.max=10)
 }
 }
 \author{
-Maximilian Boeck, Martin Feldkircher
+Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck and Martin Feldkircher.
 }

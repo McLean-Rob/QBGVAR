@@ -44,7 +44,7 @@
 #' 
 #' Waggoner, D., F. and T. Zha (1999) \emph{Conditional Forecasts in Dynamic Multivariate Models.} Review of Economics and Statistics, Vol. 81(4), pp. 639-561.
 #' @importFrom stats rnorm tsp sd
-#' @author Maximilian Boeck, Martin Feldkircher, Florian Huber
+#' @author Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck, Martin Feldkircher and Florian Huber.
 #' @export
 predict.bgvar <- function(object, ..., n.ahead=1, constr=NULL, constr_sd=NULL, quantiles=NULL, save.store=FALSE, verbose=TRUE){
   start.pred <- Sys.time()
@@ -289,7 +289,7 @@ print.bgvar.pred <- function(x, ...){
 #' fcast <- predict(model.ssvs.eer,n.ahead=8,save.store=TRUE)
 #' lps <- lps(fcast)
 #' }
-#' @author Maximilian Boeck, Martin Feldkircher
+#' @author Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck and Martin Feldkircher.
 #' @importFrom stats dnorm
 #' @export
 lps.bgvar.pred <- function(object, ...){
@@ -330,7 +330,7 @@ lps.bgvar.pred <- function(object, ...){
 #' fcast <- predict(model.ssvs.eer,n.ahead=8,save.store=TRUE)
 #' rmse <- rmse(fcast)
 #' }
-#' @author Maximilian Boeck, Martin Feldkircher
+#' @author Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck and Martin Feldkircher.
 #' @importFrom stats dnorm
 #' @export
 rmse.bgvar.pred <- function(object, ...){

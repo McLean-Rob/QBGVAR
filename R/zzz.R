@@ -11,7 +11,7 @@
 #' @param trend logical indicating whether to include an intercept. Default set to \code{FALSE}.
 #' @param SV logical indicating whether the process should be simulated with or without stochastic volatility. Default set to \code{FALSE}.
 #' @return Returns a list with the following elements
-#' @author Maximilian Boeck
+#' @author Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck.
 #' @seealso 
 #' \code{\link{bgvar}} for estimation of a \code{bgvar} object.
 #' @examples 
@@ -209,7 +209,7 @@ bgvar.sim <- function(len, M, N, plag=1, cons=FALSE, trend=FALSE, SV=FALSE){
 #' }}
 #' \item{\code{IRF_store}}{ is a four-dimensional array (K times n.ahead times nr. of shock times draws) which stores the whole posterior distribution. Exists only if \code{save.irf.store=TRUE}.}
 #' }
-#' @author Maximilian Boeck, Martin Feldkircher
+#' @author Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck and Martin Feldkircher.
 #' @examples
 #' \dontrun{
 #' library(QBGVAR)

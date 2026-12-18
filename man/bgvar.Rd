@@ -186,5 +186,5 @@ Sims, C. A. (1992) Bayesian Inference for Multivariate Time Series with Trend. \
 Sims, C.A. and T. Zha (1998) Bayesian Methods for Dynamic Multivariate Models. \emph{International Economic Review}, Vol. 39, pp. 949-968.
 }
 \author{
-Maximilian Boeck, Martin Feldkircher, Florian Huber
+Robert McLean (QBGVAR). Original code from the \code{BGVAR} package by Maximilian Boeck, Martin Feldkircher and Florian Huber.
 }
