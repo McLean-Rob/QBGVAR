@@ -1,0 +1,25 @@
+bibentry(bibtype = "Manual",
+  header       = "To cite QBGVAR in publications use:",
+  title        = "{QBGVAR}: Quantile {B}ayesian Global Vector Autoregressions",
+  author       = person(given = "Robert", family = "McLean"),
+  year         = sub("-.*", "", if(!is.null(meta$Date)) meta$Date else format(Sys.Date(), "%Y")),
+  note         = paste("R package version", meta$Version),
+  url          = "https://github.com/McLean-Rob/QBGVAR",
+  textVersion  = paste0("McLean, R. (", sub("-.*", "", if(!is.null(meta$Date)) meta$Date else format(Sys.Date(), "%Y")),
+                        "). QBGVAR: Quantile Bayesian Global Vector Autoregressions. R package version ",
+                        meta$Version, ". https://github.com/McLean-Rob/QBGVAR")
+)
+
+bibentry(bibtype = "Article",
+  header       = "QBGVAR is based on BGVAR, whose authors are not authors of QBGVAR; please also cite BGVAR:",
+  title        = "{BGVAR}: {B}ayesian Global Vector Autoregressions with Shrinkage Priors in {R}",
+  author       = c(person(given = "Maximilian", family = "Boeck"),
+                   person(given = "Martin", family = "Feldkircher"),
+                   person(given = "Florian", family = "Huber")),
+  journal      = "Journal of Statistical Software",
+  year         = "2022",
+  volume       = "104",
+  number       = "9",
+  pages        = "1--28",
+  doi          = "10.18637/jss.v104.i09"
+)

@@ -1,0 +1,209 @@
+QBGVAR 0.1.2.9000 (development version)
+- New qbgvar_direct(): direct Bayesian quantile projections of y_{t+h} on the domestic and star variables at t, on expanding windows, with the sampler, prior and inference scheme of the model. It needs no simulation and no stable global system, and returns a qbgvar.oos object for evaluate_oos() and qs_compare().
+- New qbgvar_global(stability = "project"): a posterior projection onto the stable region of the fixed-quantile systems, instead of discarding explosive draws at every level. Draws whose median system is explosive are dropped (median = "drop"; the bgvar rule at tau = 0.5 only), or scaled toward zero when fewer than max(10, min_keep * draws) remain or with median = "scale"; explosive draws at other levels are moved toward the same draw at the median by the largest stable factor found by bisection (rho_bar, steps). Each slope change is offset in the intercept, so the fitted quantile at the sample mean is unchanged and only the dynamics move. Stable draws are unchanged; retained draws and factors are stored in stacked.results$stability and summarized in global_info. The default, stability = "trim", is unchanged.
+- Tests: generalized impulse responses and variance decompositions are checked against their closed forms on random stable systems (Pesaran-Shin case, identity decomposition without interdependence, averaging over draws).
+
+QBGVAR 0.1.2
+- Help pages: the package page (?QBGVAR) names Robert McLean as the only author; it no longer says that the authors of BGVAR are authors of this package (0.1.1 corrected DESCRIPTION and CITATION but not this page). The help pages of functions taken from BGVAR read "Robert McLean (QBGVAR). Original code from the BGVAR package by ..." instead of naming the BGVAR authors as their authors. README says the same. No code changes.
+
+QBGVAR 0.1.1
+- DESCRIPTION: the authors of BGVAR, on which QBGVAR is based, are listed as contributors and copyright holders ("ctb", "cph") of the code taken from BGVAR, not as authors of QBGVAR; Robert McLean is the only author. The package citation names its author only and asks users to cite BGVAR (Boeck, Feldkircher and Huber, 2022) separately. ORCID of the maintainer.
+
+QBGVAR 0.1.0
+- predict() for bgvar objects now starts the forecast recursion from the last observation: step 1 is the forecast of y_{T+1}. BGVAR 2.7.0 (and earlier versions of QBGVAR) started from the lags of the last observation, so their step h was the forecast of y_{T+h-1} and step 1 the in-sample fit of y_T; lps() and rmse() therefore compared each hold-out observation with the forecast of the previous period. Forecasts of the mean model now differ from those of BGVAR 2.7.0.
+- CRAN preparation: runnable examples for every exported function (MCMC examples in \donttest, about 95 s in total), \value for get_shockinfo() and add_shockinfo(), the metadata of monthlyData in ASCII (no more marked UTF-8 strings), cran-comments.md.
+- New vignette ("QBGVAR"): a full analysis with the package data, from estimation to Excel export. It is knitted ahead of time (vignettes/precompile.R), so building the package does not rerun the MCMC.
+- New qbgvar(inference = "gb"): generalized Bayes quantile regression (Hardy and Korobilis) for every country, equation and quantile. The learning rate eta is calibrated by matching the Laplace posterior variances to a sandwich with a Gaussian-kernel curvature estimate and a Newey-West score covariance (control$hac.lags), in logs so that it stays stable with collinear regressors; the posterior is sampled with the Kozumi-Kobayashi Gibbs sampler at scale 1/eta. The calibrated eta is stored per equation. qbgvar_oos() and rolling connectedness_dynamic() re-estimate with the same inference.
+- bqr_sampler() gains fixed_sigma; parameters held fixed are left out of R-hat and ESS.
+- New plot() methods for impulse responses (posterior median with 68% and 90% bands; mean and quantile models overlaid or in a response x model grid) and for distributional scenarios (fan chart against the baseline); plot_qq_surface() and plot_spillover() heat maps. One ggplot2 theme and a palette with the mean in dark grey and quantiles from blue (lower tail) to red (upper tail).
+- New export_excel(): impulse responses, GFEVDs (long and aggregated by responding and origin country for every model and horizon), spillover tables, dynamic connectedness, densities, forecasts, scenarios and data frames to .xlsx (openxlsx or writexl).
+- plot_density3d() now draws the figure like Figure 1 of Adrian, Boyarchenko and Giannone (2019): a mesh with thin lines coloured by height on a blue-green-yellow scale, an oblique view with the first origin at the back, density contours on a plane below the surface, a light grey grid on the back walls and no title (facets painted from back to front; contours on the surface interpolated in time). New arguments xlim, colors, contours, date.ticks, xlab and zlab; it returns the projection matrix for adding elements with trans3d().
+- New qbgvar_oos(): recursive (expanding-window) out-of-sample quantile forecasts; the quantile models are re-estimated at each refit origin in parallel over origins, countries and quantiles, and forecasts use only data available at the origin.
+- New quantile_backtest() (Kupiec; Christoffersen independence and conditional coverage; Engle-Manganelli DQ; Gaglianone-Lima-Linton-Smith quantile Mincer-Zarnowitz; quantile score), qs_compare() (quantile score ratio and Diebold-Mariano test with HLN correction), conformal_quantiles() (split conformal and adaptive conformal inference, without look-ahead and with the forecast-horizon delay) and evaluate_oos().
+- Fixed: qsimulate(), qforecast() and pit_test() drew their seeds with the caller's RNG kind, so results changed after code that switched to L'Ecuyer-CMRG (for example a sequential qbgvar()); they now always use Mersenne-Twister for the seeds.
+- New qforecast(): predictive distributions of selected variables from every origin and horizon, simulated with the global quantile system (no Gaussian innovations), with in-sample PITs and the Gaussian predictive distribution of the mean BGVAR for comparison.
+- New density_fit(): Azzalini-Capitanio skewed t fitted to the predictive quantiles of each origin (Adrian, Boyarchenko and Giannone, 2019), with GaR, expected shortfall, expected longrise, downside and upside relative entropy and PITs. Skewed t density, distribution and quantile functions in C++.
+- New pit_test() (Rossi-Sekhposyan KS and CvM uniformity tests; block bootstrap for h > 1), plot_density3d() and plot_density_date().
+- New connectedness_dynamic(): time-varying Diebold-Yilmaz connectedness (total, TO, FROM, NET and pairwise) for the mean model with stochastic volatility (period covariances, no re-estimation; C++ gfevd_tv) and for the quantile models on rolling windows (re-estimated in parallel over countries and quantiles).
+- New net_pairwise(), plot() method for dynamic connectedness (ggplot2: total, NET, TO, FROM by unit, mean vs quantiles) and chord_connectedness() (circlize) for net pairwise spillovers.
+- qsimulate() gains tails = "exponential" (default): quantile levels outside the estimated grid are extrapolated log-linearly (exponential tails) instead of being clamped, so the simulated distribution is no longer truncated at min(tau) and max(tau). tails = "clamp" keeps the previous behaviour.
+- Speed of qsimulate(): Gauss-Seidel is about 7 times faster than a dense LU solve per step on eerData (both optimized builds, results equal to 1e-9). The 13x figure reported earlier compared against a build compiled without optimization.
+- qbgvar() stores the dates of the data in $args$dates.
+- New qsimulate(): simulates the global quantile system with random quantile levels (coefficients interpolated over the estimated grid, Chavleishvili-Manganelli), with a baseline and scenarios that fix the quantile level of one equation or add an impulse to it; common random numbers, parallel over draws, results independent of the number of threads.
+- New distributional_response(): effect of a scenario on each quantile (and the mean) of the predictive distribution, by response and horizon.
+- New qq_surface(): quantile-on-quantile surface (quantile level of the shocked equation x quantile of the response) per horizon.
+- New qbgvar_global(): stacks the country quantile models into one global system per quantile (reduced form of the recursive country models, same link matrices as bgvar()).
+- irf() and gfevd() methods for qbgvar objects return the mean model and every quantile together, with long-format data frames; new connectedness() for Diebold-Yilmaz spillover tables (pairwise, TO, FROM, NET, total) by variable or country.
+- The irf() and gfevd() generics gain '...'.
+- New qbgvar(): Bayesian quantile regression country models (ALD, Kozumi-Kobayashi Gibbs, Horseshoe prior, recursive structure) for a grid of quantiles, run in parallel over country, quantile and chain with reproducible streams; convergence-based stopping (rank-normalized R-hat, ESS); coef() in long format.
+- bgvar(verbose = FALSE) no longer prints the estimation header.
+- Forked from BGVAR 2.7.0 (GPL-3). See README for the list of changes.
+- Fixed gfevd(running=FALSE): it failed, and its high84 band used the 16th percentile.
+- Faster global stacking (stores converted once, eigenvalues only, parallel over draws); bit-identical results.
+- Warn when the C++ sampler fails instead of silently falling back to R.
+
+BGVAR history below.
+
+Change in Version 2.7.0
+- Fixed FEVD handling of explicitly supplied rotations and empty variable selections; historical decomposition now reports its identification scheme correctly.
+- Corrected vcov() posterior quantiles by transforming covariance matrices for each posterior draw before summarizing. Fixed repeated logLik() calls and quantile-specific likelihood summaries; aligned likelihood and DIC trends with estimation.
+- Fixed country-column matching in matrix inputs, unnamed data-list error messages, numeric Excel sheet exclusions, and conditional-forecast dimension validation.
+- Fixed plotting with unequal lag orders, single forecast quantiles, and histories shorter than the plotting window.
+- Fixed deprecated Minnesota shrinkage aliases and SV variance hyperparameter names (Bsigma_sv is accepted as an alias for Bsigma; explicitly supplied canonical names take precedence). Implemented documented all/half core presets with core-count validation.
+- Fixed shock-information defaults and validation for signs, identification schemes, and row counts; added regression tests for these audit findings.
+- Improved estimation performance using weighted cross-products, cached constant-variance cross-products, and precision Cholesky solves. Covariance summaries now use bounded buffers and exploit symmetry without changing median definitions; disabled Normal-Gamma diagnostics no longer inherit SSVS storage dimensions.
+- Fixed a covariance-coefficient row assignment in the C++ sampler that failed for models with more than two equations; added direct Rcpp regression tests for three and four equations under all four priors.
+- Corrected cumulative Normal-Gamma shrinkage updates in both samplers: full conditionals now include all affected lag blocks, exclude the sampled factor from the rate product, use actual coefficient counts, and start from positive factors.
+- Corrected Minnesota shrinkage acceptance targets, foreign-shrinkage proposals, deterministic-row variances, and auxiliary AR scaling with higher or unequal lag orders.
+- Corrected Horseshoe auxiliary rates, C++ Gamma shapes, and shrinkage around nonzero prior means. SSVS component probabilities now use stable log odds, including probability endpoints.
+- Added conditional-distribution and R/C++ agreement regression tests for these sampler corrections, including constant-variance storage.
+- Change of mailing address of maintainer due to change of affiliation: maximilian.boeck@wu.ac.at
+- Added testthat regression tests for bgvar() inputs and numerical boundaries; Minnesota, SSVS, Normal-Gamma, and Horseshoe priors in both the C++ and R samplers; impulse responses, FEVD, historical decomposition, prediction and forecast evaluation; higher lag orders and trends; and eigenvalue calculations and stability trimming.
+- Fixed input validation for missing values in W and Ex: bgvar() now reports the intended validation messages instead of a generic missing-value error.
+- fixed issue with Calls to Rf_error() in Rcpp
+- Fixed reversed SSVS mixture weights for p_i and q_ij. These parameters now represent prior inclusion probabilities, as documented. Results using the default values of 0.5 are unaffected. To reproduce the previous prior specification with nondefault values, replace each probability by its complement (1-p_i and 1-q_ij).
+
+Change in Version 2.6.0
+- added new argument in function 'bgvar', within the 'expert' settings of 'OE.weights': OE.exo
+- this new argument manipulates the 'getweights' function to allow other entities exogenous variables to influence other entities as well
+- bug fix regarding estimation with truly exogenous variables
+- adding of some checks regarding truly exogenous variables
+
+Change in Version 2.5.9
+- updated documentation regarding 'prmean'
+- fixed bug in .getweights
+- fixed bug in irfs
+- fixed bug regarding weakly exogenous variables
+
+Change in Version 2.5.8
+- update mail adress of maintainer
+- fix for hyperparameters of Minnesota prior
+
+Change in Version 2.5.6
+- some minor bug fixes (numerical issues when estimating single-VARs)
+
+Change in Version 2.5.5
+- fix error on CRAN 
+
+Change in Version 2.5.3
+- small change in estimation procedure: countries can now have asymmetric effects, i.e., they are important for other countries
+- but do have own spillovers (no weakly exogenous variables for particular countries)
+- add JSS paper to vignette
+- update maintainer information (mail address)
+- change 'itemize' to 'describe' in markdown help files.
+- irf command returns plotted data in list format.
+- fixed a bug in .getweights().
+
+Change in Version 2.5.2
+- add JSS publication
+
+Change in Version 2.5.1
+- changes plot styles
+
+Change in Version 2.5.0
+- bugfix in pesaranData (rowSums did not sum up to one)
+- final version for JSS publication
+
+Change in Version 2.4.6
+- improved memory usage and garbage collection in irf function
+
+Change in Version 2.4.4/5
+- Implementation of the corrigendum of Carriero, Chan, Clark, and Marcellino (2021, Journal of Econometrics)
+- added the horseshoe prior (Makalic and Schmidt, 2015, IEEE Signal Processing Letters)
+- better memory usage
+- new features:
+  - plag can now be differently specified for endogenous and weakly exogenous variables
+- bugfix in Ex argument in `bgvar`
+- bugfix in summary command
+- bugfix with Wex.restr
+- bugfix in monthlyData
+- bugfix in GFEVD
+- bugfix in summary
+
+Change in Version 2.4.2/3
+- bugfix in fevd; added additional check
+
+Change in Version 2.4.1
+- bugfix in Rcpp code (occured when using SSVS prior and save.shrink.store=TRUE)
+- bugfixes in vignette
+- update of monthlyData dataset
+
+Change in Version 2.4.0
+- bugfix in plotting fitted values
+- per default no save of containers of shrinkage parameter - decreases significantly memory usage
+- restructure of example data sets
+- change print method of rmse / lps
+
+Change in Version 2.3.1
+- small adaptions in help files.
+- changed some functions to S3 method
+- changed default options of bgvar()
+- renaming of functions
+- bugfix(es) with external variables
+
+Change in Version 2.3.0
+- added reader function for Excel
+- updated vignette with own section for reading data from excel
+
+Change in Version 2.2.2
+- small fix in BVAR_linear.cpp
+
+Change in Version 2.2.1
+- small update to clear errors in CRAN Checks
+- added output of 'bgvar' function. Now directly shows the number of stable draws when using the function.
+- added a missing reference in vignette
+
+Change in Version 2.2.0
+- complete redesign of 'irf' function
+  - computation of irf now in C++
+  - makes use of parallel computing via RcppParallel
+  - additional argument with 'shockinfo'
+- two new functions: get_shockinfo() and add_shockinfo() as helper function for designing shockinfo argument in irf computation
+- introduction of 'expert' settings to reduce number of arguments in main functions (bgvar and irf)
+- conditional predictions now possible within predict function
+- synchronization of parameter names with accompanied paper
+- minor bug fixes
+
+Change in Version 2.1.4
+- updated backends of new 'stochvol' package
+- added dataset 'eerDatasmall' to check functionality of package faster
+- minor bug fixes
+
+Change in Version 2.1.3
+- fixed typo in vignette
+
+Changes in Version 2.1.2
+- adapted various roxygen articles
+- summary output needs now less space
+- citations are adapted with Working paper
+
+Changes in Version 2.1.1
+- changed argument names of 'bgvar' to be more similar to existing Bayesian packages
+  - 'saves' is now 'draws'
+  - 'burns' is now 'burnin'
+- changed argument name of 'predict' to be more similar to existing Bayesian packages
+  - 'fhorz' is now 'n.ahead'
+- added new class 'bgvar.summary' with print method
+- loglikelihood is saved in class 'logLik'
+- print methods have now no own helpfile (not necessary)
+- deleted some printing to the console and use now consistently cat()
+- rename of some functions
+- changes related to multithreading
+  - not dependent on foreach and doparallal any more
+  - parLapply for Windows platforms
+  - mclapply for non-Windows platforms
+  - user can also specify own apply function
+- adapted class 'logLik.bgvar' to class 'logLik'
+- added 'print' method for classes 'bgvar.hd', 'bgvar.irf', 'bgvar.fevd'
+- changed argument of 'nhor' to 'n.ahead' of function irf() and gfevd()
+
+Changes in Version 2.0.1
+- bug fixes in Rcpp code (wrong overloading of std::pow)
+
+Changes in Version 2.0
+- added truly exogenous variables to the estimation function
+- verbosity option now available for all functions
+- user par settings are not affected by BGVAR any more
+
+Changes in Version 2.0
+- First CRAN release version.

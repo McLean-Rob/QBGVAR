@@ -1,0 +1,4 @@
+Specification with interest rates in levels (percent p.a.), other variables as in final spec.
+qbgvar_global(draws = 1000, eigen = 1.05) share of stable draws:
+tau 0.10: 12.3%; 0.25: 46.5%; 0.50: 76.0%; 0.75: 5.7%; 0.90: 0% (median spectral radius 1.592).
+Posterior mean of own first lag at q0.90 across countries: r median 0.91, 90th pct 1.03, max 1.10.

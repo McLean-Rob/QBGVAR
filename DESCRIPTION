@@ -1,0 +1,41 @@
+Package: QBGVAR
+Type: Package
+Title: Quantile Bayesian Global Vector Autoregressions
+Version: 0.1.2.9000
+Authors@R: c(person("Robert", "McLean", role = c("aut", "cre"),
+                    email = "rmclean.econ@gmail.com",
+                    comment = c(ORCID = "0000-0003-1575-2080")),
+             person("Maximilian", "Boeck", role = c("ctb", "cph"),
+                    comment = c(ORCID = "0000-0001-6024-8305", "author of BGVAR, on which this package is based")),
+             person("Martin", "Feldkircher", role = c("ctb", "cph"),
+                    comment = c(ORCID = "0000-0002-5511-9215", "author of BGVAR, on which this package is based")),
+             person("Florian", "Huber", role = c("ctb", "cph"),
+                    comment = c(ORCID = "0000-0002-2896-7921", "author of BGVAR, on which this package is based")),
+             person("Darjus", "Hosszejni", role = c("ctb", "cph"),
+                    comment = c(ORCID = "0000-0002-3803-691X", "contributor to BGVAR, on which this package is based")))
+Description: Estimation of Bayesian Global Vector Autoregressions at the mean
+    and at the quantiles of the conditional distribution, for multicountry
+    Growth-at-Risk, Inflation-at-Risk and Investment-at-Risk analysis.
+    Quantile-specific impulse responses, generalized forecast error variance
+    decompositions and connectedness measures are compared with their mean
+    counterparts, and quantiles are calibrated with conformal prediction.
+    The mean model, data handling and structural tools are derived from the
+    'BGVAR' package by Boeck, Feldkircher and Huber (2022)
+    <doi:10.18637/jss.v104.i09>, distributed under the GPL-3.
+License: GPL-3
+URL: https://github.com/McLean-Rob/QBGVAR
+BugReports: https://github.com/McLean-Rob/QBGVAR/issues
+Encoding: UTF-8
+Language: en-US
+Depends: R (>= 4.1.0)
+SystemRequirements: GNU make
+Imports: abind, bayesm, coda, GIGrvg, graphics, grDevices, knitr, MASS, Matrix,
+        methods, parallel, Rcpp (>= 1.0.3), RcppParallel, readxl,
+        stats, stochvol (>= 3.0.3), utils, xts, zoo
+Suggests: circlize, ggplot2, openxlsx, posterior, quantreg, rmarkdown, testthat (>= 3.2.0), writexl
+VignetteBuilder: knitr
+LinkingTo: Rcpp, RcppArmadillo, RcppProgress, RcppParallel, stochvol,
+        GIGrvg
+LazyData: true
+RoxygenNote: 7.3.3
+Config/testthat/edition: 3

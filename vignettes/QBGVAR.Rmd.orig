@@ -1,0 +1,281 @@
+---
+title: "Quantile Bayesian Global VARs with QBGVAR"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Quantile Bayesian Global VARs with QBGVAR}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+# This file is the source of vignettes/QBGVAR.Rmd. It is knitted once by vignettes/precompile.R, so
+# the MCMC runs here are not repeated when the package is built or checked.
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.path = "figures/", fig.width = 7,
+                      fig.height = 4.5, dpi = 96, out.width = "100%")
+options(width = 100)
+library(QBGVAR)
+```
+
+QBGVAR estimates a Bayesian global vector autoregression (GVAR) at the mean and at a grid of quantiles
+of the conditional distribution. Every quantile is a complete multicountry model, so impulse
+responses, variance decompositions and spillover measures can be compared between the mean, the
+median and the tails. The package is built for Growth-at-Risk, Inflation-at-Risk and Investment-at-Risk
+work in several countries at once.
+
+The mean model, the data handling and the structural tools come from BGVAR 2.7.0 (Boeck, Feldkircher
+and Huber, 2022), so a BGVAR user can keep the same data, weights and calls. This vignette goes
+through a full analysis with the small `testdata` set that ships with the package. The statistical
+details are in the methodological companion paper; here the focus is on how to use the software.
+
+## Data
+
+`testdata` has three units (euro area, United States and United Kingdom), quarterly from 1995 to 2013,
+with the variables in log levels. Quantile models of levels are often explosive at the tails, so we
+work with growth rates, as Adrian, Boyarchenko and Giannone (2019) do: annual output growth, annualized
+inflation, the two interest rates in percent and annual oil price growth.
+
+```{r data}
+data(testdata)
+growth <- lapply(testdata, function(x){
+  x <- unclass(x); n <- nrow(x); now <- 5:n; ago <- 1:(n - 4)
+  d <- cbind(y    = 100 * (x[now, "y"] - x[ago, "y"]),      # annual growth, %
+             Dp   = 400 * x[now, "Dp"],                       # annualized inflation, %
+             stir = 100 * x[now, "stir"],
+             ltir = 100 * x[now, "ltir"])
+  if("poil" %in% colnames(x)) d <- cbind(d, poil = 100 * (x[now, "poil"] - x[ago, "poil"]))
+  ts(d, start = c(1996, 1), frequency = 4)
+})
+head(growth$US)
+W.test
+```
+
+## Estimation
+
+`qbgvar()` takes the same `Data`, `W`, `plag` and `Ex` arguments as `bgvar()`. It estimates the mean
+model with `bgvar()` (here with the normal-gamma prior and stochastic volatility, through `mean.args`)
+and, with the same data and weights, a Bayesian quantile regression for every equation of every
+country at each level in `tau`. Countries, quantiles and chains run in parallel; each task has its own
+random number stream, so the results do not depend on the number of cores.
+
+```{r estimate}
+model <- qbgvar(Data = growth, W = W.test, plag = 1, tau = c(0.10, 0.25, 0.50, 0.75, 0.90),
+                draws = "auto", burnin = 2000, chains = 2, cores = 4, seed = 1,
+                mean.args = list(prior = "NG", SV = TRUE, draws = 3000, burnin = 3000),
+                verbose = FALSE)
+model
+```
+
+The default quantile grid is 0.05, 0.10, ..., 0.95. With 71 observations the 5% and 95% equations
+would have fewer than four observations in each tail, so the example uses 0.10 to 0.90.
+With `draws = "auto"` (used here) the chains are extended in batches until every coefficient has a rank-normalized split
+$\hat R \le 1.01$ and an effective sample size of at least 400. The diagnostics are kept per country,
+quantile and equation:
+
+```{r diagnostics}
+head(model$diagnostics)
+summary(model$diagnostics$rhat)
+head(coef(model))
+```
+
+### Credible bands: asymmetric Laplace or generalized Bayes
+
+By default the quantile regressions use the asymmetric Laplace working likelihood. Its posterior
+mean is fine, but its credible intervals are too narrow. With `inference = "gb"` the package uses a
+generalized Bayes posterior, with a learning rate calibrated equation by equation so that the posterior
+variances match a heteroskedasticity- and autocorrelation-robust sandwich. The calibrated rate is
+stored with each equation.
+
+```{r gb}
+model_gb <- qbgvar(Data = growth, W = W.test, plag = 1, tau = c(0.10, 0.50, 0.90), draws = "auto",
+                   burnin = 2000, chains = 2, cores = 4, seed = 1, mean.model = FALSE,
+                   inference = "gb", verbose = FALSE)
+names(model_gb$quantile$US)
+round(model_gb$quantile$US[["q0.10"]]$eta, 2)
+b_ald <- model$quantile$US[["q0.10"]]$beta$US.y
+b_gb  <- model_gb$quantile$US[["q0.10"]]$beta$US.y
+round(cbind(sd_ald = apply(b_ald, 1, sd), sd_gb = apply(b_gb, 1, sd))[1:6, ], 3)
+```
+
+## Global system and impulse responses
+
+`qbgvar_global()` stacks the country models into one global system per quantile, with the same link
+matrices as `bgvar()`. Draws whose companion matrix has a spectral radius above `eigen` are dropped.
+
+```{r global}
+model <- qbgvar_global(model, draws = 1000, verbose = FALSE)
+```
+
+`irf()` then returns the generalized impulse responses of the mean model and of every quantile
+together. These are fixed-quantile responses: every equation is held at the same quantile level, as in
+Chavleishvili and Manganelli (2024). Here the shock is a rise in the US short-term rate.
+
+```{r irf}
+shock <- get_shockinfo("girf")
+shock$shock <- "US.stir"
+resp <- irf(model, n.ahead = 12, shockinfo = shock, verbose = FALSE)
+head(as.data.frame(resp))
+```
+
+The overlay plot shows the posterior median of each model with a 68% band; the grid plot gives one panel
+per model with 68% and 90% bands.
+
+```{r irf-plot, fig.height = 5}
+plot(resp, responses = c("EA.y", "US.y", "UK.y"))
+```
+
+```{r irf-grid, fig.height = 6}
+plot(resp, responses = "EA.y", layout = "grid")
+```
+
+## Variance decompositions and spillovers
+
+`gfevd()` computes the normalized generalized forecast error variance decomposition of each model.
+`connectedness()` turns it into Diebold-Yilmaz tables (pairwise, FROM, TO, NET and total), by variable
+or aggregated by country.
+
+```{r gfevd}
+fe <- gfevd(model, n.ahead = 12, verbose = FALSE)
+spill <- connectedness(fe, by = "country")
+names(spill$tables)
+round(spill$tables$q0.1, 1)
+sapply(spill$tables, attr, "total")
+```
+
+```{r spill-plot}
+plot_spillover(spill)
+```
+
+## Distributional scenarios
+
+Fixed-quantile responses do not describe how a shock moves the whole predictive distribution, since in
+reality each equation draws its own quantile level each period. `qsimulate()` simulates the global
+quantile system with random quantile levels, interpolating the coefficients over the estimated grid,
+and compares a baseline with scenarios. Here the US short rate is held at its 95% conditional quantile
+for four quarters, a tightening stress scenario. Baseline and scenario share the same random numbers,
+so their difference isolates the scenario.
+
+```{r sim}
+sim <- qsimulate(model, shock = "US.stir", theta = 0.95, periods = 0:3, n.ahead = 8, draws = 500,
+                 paths = 50, cores = 4, seed = 1)
+dr <- distributional_response(sim, probs = c(0.05, 0.50, 0.95))
+dr[dr$response == "US.y" & dr$horizon %in% c(0, 4, 8), ]
+```
+
+```{r sim-plot}
+plot(sim, response = "US.y")
+```
+
+After eight quarters the scenario lowers the 5% quantile of US growth more than twice as much as the
+median, while the 95% quantile barely moves: the tightening mostly shifts the left tail, which the mean
+response alone would not show.
+
+`qq_surface()` repeats this for several quantile levels of the shocked equation and reports the effect
+on several quantiles of the response: a quantile-on-quantile surface.
+
+```{r qq}
+qq <- qq_surface(model, shock = "US.stir", response = "EA.y", theta = c(0.1, 0.5, 0.9),
+                 tau = c(0.05, 0.5, 0.95), horizon = 4, draws = 300, paths = 50, cores = 4)
+plot_qq_surface(qq)
+```
+
+## Growth-at-Risk densities
+
+`qforecast()` simulates the predictive distribution of selected variables from every date in the sample.
+`density_fit()` fits the skewed t distribution of Azzalini and Capitanio (2003) to the predictive
+quantiles of each date, as in Adrian, Boyarchenko and Giannone (2019), and reports Growth-at-Risk,
+expected shortfall, expected longrise, the downside and upside entropy and the probability integral
+transforms (PITs).
+
+```{r densities}
+fc <- qforecast(model, variables = "US.y", horizons = 4, draws = 200, paths = 50, cores = 4,
+                verbose = FALSE)
+dens <- density_fit(fc)
+head(as.data.frame(dens)[, c("origin", "median", "GaR", "ES", "LR", "pit")])
+```
+
+```{r density-3d, fig.height = 5.5}
+plot_density3d(dens)
+```
+
+```{r density-date}
+plot_density_date(dens, "2008.75")
+```
+
+`pit_test()` applies the uniformity tests of Rossi and Sekhposyan (2019) to the PITs, with a block
+bootstrap for horizons above one. These in-sample PITs are a first check; the out-of-sample evaluation
+below is the real test.
+
+```{r pit}
+pit_test(dens, horizon = 4)
+```
+
+## Out-of-sample evaluation and conformal calibration
+
+`qbgvar_oos()` re-estimates the quantile models on expanding windows and forecasts from each origin with
+the data available at that time. `evaluate_oos()` reports coverage backtests (Kupiec, Christoffersen,
+the dynamic quantile test of Engle and Manganelli, the quantile Mincer-Zarnowitz test of Gaglianone et
+al.) and the quantile score, for the raw quantiles and after conformal calibration. Split conformal
+shifts the quantile by an empirical correction; adaptive conformal inference (Gibbs and Candes, 2021)
+updates the correction as coverage errors arrive, which helps after a regime change.
+
+```{r oos}
+oos <- qbgvar_oos(model, variables = "US.y", horizons = 1, start = 40, refit.every = 4,
+                  draws = 500, burnin = 500, cores = 4, verbose = FALSE)
+ev <- evaluate_oos(oos, tau = c(0.10, 0.90), calibration = c("none", "split", "aci"))
+ev[, c("tau", "calibration", "n", "hit_rate", "kupiec_p", "cc_p", "dq_p", "quantile_score")]
+```
+
+`qs_compare()` compares the quantile scores of two forecasts with a Diebold-Mariano test, and
+`conformal_quantiles()` applies the calibration to any series of quantile forecasts.
+
+## Dynamic connectedness
+
+With stochastic volatility the mean model has one covariance matrix per period, so its spillover
+measures vary over time without re-estimation. For the quantile models, `method = "rolling"`
+re-estimates them on rolling windows.
+
+```{r dynamic}
+dyn <- connectedness_dynamic(model, method = "sv", horizon = 12, by = "country", verbose = FALSE)
+plot(dyn)
+```
+
+```{r dynamic-net}
+plot(dyn, type = "net")
+```
+
+`net_pairwise()` gives the net pairwise spillovers at one date, and `chord_connectedness()` draws them
+as a chord diagram (it needs the circlize package).
+
+## Export to Excel
+
+`export_excel()` writes impulse responses, variance decompositions, spillover tables, simulations,
+densities and evaluation results to one workbook, one sheet per table. Variance decompositions are also
+written by country, quarter and origin of the shock.
+
+```{r excel}
+file <- tempfile(fileext = ".xlsx")
+export_excel(irf = resp, gfevd = fe, spillovers = spill, densities = dens, oos = ev, file = file)
+```
+
+## References
+
+Adrian, T., N. Boyarchenko and D. Giannone (2019). Vulnerable growth. *American Economic Review*,
+109(4), 1263-1289.
+
+Azzalini, A. and A. Capitanio (2003). Distributions generated by perturbation of symmetry with emphasis
+on a multivariate skew t-distribution. *Journal of the Royal Statistical Society B*, 65(2), 367-389.
+
+Boeck, M., M. Feldkircher and F. Huber (2022). BGVAR: Bayesian global vector autoregressions with
+shrinkage priors in R. *Journal of Statistical Software*, 104(9), 1-28.
+
+Chavleishvili, S. and S. Manganelli (2024). Forecasting and stress testing with quantile vector
+autoregression. *Journal of Applied Econometrics*, 39(1), 66-85.
+
+Diebold, F. X. and K. Yilmaz (2014). On the network topology of variance decompositions: Measuring the
+connectedness of financial firms. *Journal of Econometrics*, 182(1), 119-134.
+
+Gibbs, I. and E. Candes (2021). Adaptive conformal inference under distribution shift. *Advances in
+Neural Information Processing Systems*, 34, 1660-1672.
+
+Rossi, B. and T. Sekhposyan (2019). Alternative tests for correct specification of conditional
+predictive densities. *Journal of Econometrics*, 208(2), 638-657.
